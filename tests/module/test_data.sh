@@ -584,18 +584,18 @@ while read -r proj ref; do
       "Android build pins the reviewed zapret2 commit"
   fi
 done <<'UPSTREAM_REFS'
-zapret2 15b9209bfd690097fa3f59462c76b10ebea3b243
+zapret2 b2be05b5b98474181af719c6b1bffb2fabe987ae
 ext 4bdf1a7cf2424acf3125984243264697078355bd
 nfqws-menu 079f48df29baac092063b76045b733db5a97df0e
 flowseal 25e5ea9d7ac0938bbfbce8e13537cb15f14d227e
 zapret2-next 0b36eeb564cf99418dd9d3f673e89c91ca225369
 zapret-manager 6dfe9175d7df79c9a71d6b1b3477577e6c4a14d2
 nfqws2-keenetic v1.6.2
-tachyon bfe9e35519de629ccf1f938e557a14809da5b5c2
+tachyon 4ba78401aa069a652307b85718d9a2ef94ddb55a
 bindhosts v2.1.5
-nfqws2-keenetic-selector 2b51786fb0cb0aa1b28f9dc70b02c671e619cf3b
+nfqws2-keenetic-selector f4951029fbbadbb169e178268e937dae75fabc7f
 nfqws-menu-openwrt c3f622cf26b0b5cc178fe9b1f5b3114550f16dd0
-netzapret 420ff2ecbacd8ad5706e207d5aea09e7bfe8b7d1
+netzapret 2999643a15a35dacc1202eba813fcb1dfdd89924
 dpi-detector 1f7a2c1c1555c6347fb4535a5425a9a5c463382d
 UPSTREAM_REFS
 section "Android native build patches"

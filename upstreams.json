@@ -1,6 +1,6 @@
 {
   "about": "Что взято из чужих проектов и до какой версии. Обновляется при каждом переносе изменений; читает трекер обновлений и тесты целостности.",
-  "updated": "2026-12-18",
+  "updated": "2026-12-19",
   "module": "nfqws2-android v3.3.2",
   "projects": [
     {
@@ -9,10 +9,10 @@
       "repo": "bol-van/zapret2",
       "branch": "master",
       "track": "commits",
-      "ref": "15b9209bfd690097fa3f59462c76b10ebea3b243",
+      "ref": "b2be05b5b98474181af719c6b1bffb2fabe987ae",
       "label": "v1.0.9+ (18.12)",
-      "date": "2026-12-18T09:04:13Z",
-      "use": "Сборка nfqws2 закреплена на 15b9209bf. В апстриме добавлены фильтр процессов Linux и переменная EXE, исправлена утечка памяти. Фильтрация приложений в Android по-прежнему работает по UID. Обновлён ключ кэша cond_lua в zapret-auto.lua. Патч 001-tls-reasm-fastpath перенесён без сдвигов и нечёткого сопоставления."
+      "date": "2026-12-18T10:57:06Z",
+      "use": "Сборка nfqws2 закреплена на b2be05b. В апстриме — совместимость с Android: applist.c под __ANDROID__ подключает andr/ifaddrs.h, Pctermid в lua_posix/ext/stdio.c возвращает /dev/tty; в manual добавлены пояснения про applist, tcp_diag/udp_diag и kmod-inet-diag. Lua-скрипты не менялись. Патч 001-tls-reasm-fastpath перебазирован на новый docs без сдвигов и fuzz; патчи 002 и 003 применились без изменений. Фильтрация приложений в Android по-прежнему работает по UID."
     },
     {
       "id": "ext",
@@ -88,10 +88,10 @@
       "repo": "Dushnilin/tachyon",
       "branch": "main",
       "track": "commits",
-      "ref": "bfe9e35519de629ccf1f938e557a14809da5b5c2",
-      "label": "v2.0.4-beta.16 (18.12)",
-      "date": "2026-12-18T08:58:56Z",
-      "use": "В beta.7–beta.16 изменены управление подписками, туннели, балансировка, панель и диагностика роутера. Компоненты OpenWrt не переносились. Проверку белых списков на Android выполняют wlwatch и wl_probe."
+      "ref": "4ba78401aa069a652307b85718d9a2ef94ddb55a",
+      "label": "v2.0.4+ (18.12)",
+      "date": "2026-12-18T20:18:30Z",
+      "use": "В v2.0.4+ — релиз 2.0.4, фиксы LuCI и amnezia premium, починка non-cidr диапазонов в selective ebpf, gcp-подсети для голоса Discord. Компоненты OpenWrt не переносятся. Подсети голоса не переносились: они заданы только для UDP-портов голоса, а наш ipset_discord.list используется в TCP/443 TLS-профилях, и 34.0.0.0/9 затронул бы обычный TCP/443; голос на Android фильтруется по портам и L7 (discord, stun). Проверку белых списков выполняют wlwatch и wl_probe."
     },
     {
       "id": "bindhosts",
@@ -110,10 +110,10 @@
       "repo": "Omn1z/nfqws2-keenetic-strategy-selector",
       "branch": "main",
       "track": "commits",
-      "ref": "2b51786fb0cb0aa1b28f9dc70b02c671e619cf3b",
-      "label": "v1.9.6 (17.12)",
-      "date": "2026-12-17T16:23:29Z",
-      "use": "Изменены маршрутизация и переключение конечных точек AmneziaWG, обновлены зависимости сборки. Изменений алгоритма подбора стратегий для переноса нет."
+      "ref": "f4951029fbbadbb169e178268e937dae75fabc7f",
+      "label": "v1.9.7.1 (18.12)",
+      "date": "2026-12-18T13:13:15Z",
+      "use": "В v1.9.7–v1.9.7.1 — управление ARP, фильтры моста Keenetic, восстановление зависшего NFQWS2 и сохранение MARK владельца raw-сокета в nfqws_post (обход ставится вторым правилом). Это устройство прошивки Keenetic: в нашем фаерволе таких цепочек и правил нет. Алгоритм подбора стратегий не менялся, переносить нечего."
     },
     {
       "id": "nfqws-menu-openwrt",
@@ -133,10 +133,10 @@
       "repo": "RixyPow/netzapret",
       "branch": "master",
       "track": "commits",
-      "ref": "420ff2ecbacd8ad5706e207d5aea09e7bfe8b7d1",
-      "label": "v1.12.0+ (18.12)",
-      "date": "2026-12-18T09:26:04Z",
-      "use": "Шесть новых подсетей Discord из config/lists/discord-voice-net.txt покрыты сетями 34.0.0.0/15 и 35.208.0.0/13 в lists/ipset.list и defaults/lists/ipset.list. Изменения интерфейса и драйверов Windows не переносились."
+      "ref": "2999643a15a35dacc1202eba813fcb1dfdd89924",
+      "label": "v1.12.1 (18.12)",
+      "date": "2026-12-18T10:54:29Z",
+      "use": "v1.12.1 — только версия в Directory.Build.props, карточка выпуска и release-notes. Списки и подсети не менялись. Ранее перенесённые шесть подсетей Discord из discord-voice-net.txt по-прежнему покрыты 34.0.0.0/15 и 35.208.0.0/13 в lists/ipset.list и defaults/lists/ipset.list. Изменения интерфейса и драйверов Windows не переносились."
     },
     {
       "id": "dpi-detector",
