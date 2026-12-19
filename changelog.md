@@ -1,3 +1,15 @@
+### Изменения в v3.4.0:
+
+RU
+
+- Добавлена проверка QUIC в разделе Тестирование
+- Обновлена Базовая стратегия и добавлена EXP16
+
+EN
+
+- Added a native QUIC (HTTP/3) probe in Tests
+- Updated base strategy, added EXP16
+
 ### Изменения в v3.3.2:
 
 RU
