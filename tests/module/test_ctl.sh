@@ -1657,6 +1657,44 @@ assert_not_contains "$probe_fixture" "$(printf 'TLS_DIFF\t0\twget.invalid')" "wg
 assert_contains "$probe_fixture" "$(printf 'example.invalid/MixedCase\tsni_case_bypass')" "control keeps the original URL path"
 assert_not_contains "$probe_fixture" "_blocked" "incompatible TLS is not classified as filtering"
 
+section "QUIC probe: Java helper verdicts drive QUIC_STATUS"
+
+quic_fixture=$(
+  . "$MODDIR/lib/ctl/probe.sh"
+  STATE_DIR="$SANDBOX/quic"
+  LISTS_DIR="$STATE_DIR"
+  mkdir -p "$STATE_DIR" "$SANDBOX/qbin" "$SANDBOX/qmod/bin"
+  printf 'jar' > "$SANDBOX/qmod/bin/pkglist.jar"
+  MODDIR="$SANDBOX/qmod"
+  cat > "$SANDBOX/qbin/app_process" <<'AP'
+#!/bin/sh
+while IFS= read -r line; do
+  idx=${line%%	*}; host=${line#*	}
+  case "$host" in
+    ok.example) printf '%s\tok\tserver_hello\t120\n' "$idx" ;;
+    spoof.example) printf '%s\tspoof\tretry_forged\t80\n' "$idx" ;;
+    drop.example) printf '%s\tdrop\ttimeout\t6000\n' "$idx" ;;
+    *) printf '%s\tclosed\treset\t30\n' "$idx" ;;
+  esac
+done
+AP
+  chmod +x "$SANDBOX/qbin/app_process"
+  PATH="$SANDBOX/qbin:$PATH"
+  probe_attempt() { case "$4" in 1|2|3) echo "ok 50" ;; 4) echo "fail timeout" ;; esac; }
+  _probe_curl_caps() { :; }
+  detect_pq_curve() { :; }
+  printf 'ok.example\nspoof.example\ndrop.example\nclosed.example\nunsupported.example\n' > "$LISTS_DIR/probe_hosts.list"
+  printf 'unsupported.example\n' > "$LISTS_DIR/quic_unsupported.list"
+  cmd_probe_all_inner curl "$SANDBOX/qbin/curl" ""
+)
+assert_contains "$quic_fixture" "$(printf 'QUIC_STATUS\t0\tok.example\tok')" "a ServerHello is reported as QUIC ok"
+assert_contains "$quic_fixture" "$(printf 'QUIC_STATUS\t1\tspoof.example\tblocked')" "a forged Retry is reported as QUIC blocked"
+assert_contains "$quic_fixture" "$(printf 'QUIC_STATUS\t2\tdrop.example\tfailed')" "silence is reported as QUIC failed when HTTPS works"
+assert_contains "$quic_fixture" "$(printf 'QUIC_STATUS\t3\tclosed.example\tfailed')" "a protected close is not a blocker verdict"
+assert_contains "$quic_fixture" "$(printf 'R\t1\t4\tfail quic_spoof')" "the spoof verdict keeps its reason in the proto row"
+assert_contains "$quic_fixture" "$(printf 'R\t4\t4\tskip quic_unsupported')" "hosts in quic_unsupported.list are skipped"
+assert_not_contains "$quic_fixture" "$(printf 'QUIC_STATUS\t4\t')" "a skipped host gets no QUIC_STATUS"
+
 section "DNS test: RFC 8484 Wire DoH, DoT probe, retries and answer substitution"
 
 # The DNS test judges a resolver's answer against the encrypted resolvers' truth

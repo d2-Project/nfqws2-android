@@ -621,6 +621,66 @@ cmd_net_info() {
     "$(is_running && echo running || echo stopped)" "${cur_strat:-—}"
 }
 
+# Batch QUIC probe through the Java helper. Android curl has no HTTP/3, so the
+# probe speaks QUIC v1 itself (QuicProbe.java) and reports what answered: a
+# ServerHello or an authenticated Retry (ok), a forged Retry (spoof — proof of
+# active tampering), a protected close, version negotiation, silence or an ICMP
+# refusal. Results are keyed by host index because probes finish out of order.
+PROBE_QUIC_BATCH=0
+_probe_quic_batch() { # <hosts_file> <out_dir>
+  local hosts="$1" dir="$2" jar limit="" idx=0 h host
+  PROBE_QUIC_BATCH=0
+  [ -n "${MODDIR:-}" ] || return 0
+  jar="$MODDIR/bin/pkglist.jar"
+  [ -s "$jar" ] || return 0
+  command -v app_process >/dev/null 2>&1 || return 0
+  command -v timeout >/dev/null 2>&1 && limit="timeout 60"
+  : > "$dir/in" || return 0
+  while IFS= read -r h; do
+    [ -n "$h" ] || continue
+    host="${h%%/*}"
+    printf '%s\t%s\n' "$idx" "$host" >> "$dir/in"
+    idx=$((idx + 1))
+  done < "$hosts"
+  [ -s "$dir/in" ] || return 0
+  PROBE_QUIC_BATCH=1
+  CLASSPATH="$jar" $limit app_process /system/bin com.deathwatcher.QuicProbe \
+    < "$dir/in" > "$dir/out" 2>/dev/null || :
+  while IFS="$(printf '\t')" read -r id verdict detail ms; do
+    case "$id" in ''|*[!0-9]*) continue ;; esac
+    printf '%s\t%s\t%s\n' "$verdict" "$detail" "$ms" > "$dir/r.$id"
+  done < "$dir/out"
+}
+_probe_quic_result() { # <dir> <idx> <host> -> "ok <ms>" | "fail <reason>" | "skip <reason>"
+  local dir="$1" idx="$2" host="$3" apex verdict detail ms f
+  apex="${host#www.}"
+  if grep -qFix "$host" "$LISTS_DIR/quic_unsupported.list" 2>/dev/null ||
+     grep -qFix "$apex" "$LISTS_DIR/quic_unsupported.list" 2>/dev/null; then
+    echo "skip quic_unsupported"
+    return
+  fi
+  if [ "${PROBE_QUIC_BATCH:-0}" != "1" ]; then
+    echo "skip no_java"
+    return
+  fi
+  f="$dir/r.$idx"
+  if [ ! -f "$f" ]; then
+    echo "fail other"
+    return
+  fi
+  IFS="$(printf '\t')" read -r verdict detail ms < "$f"
+  case "$verdict" in
+    ok) echo "ok ${ms:-0}" ;;
+    spoof) echo "fail quic_spoof" ;;
+    closed) echo "fail quic_closed" ;;
+    vn) echo "fail quic_vn" ;;
+    drop) echo "fail quic_drop" ;;
+    refused) echo "fail quic_refused" ;;
+    dns_fail) echo "fail dns_fail" ;;
+    *) echo "fail other" ;;
+  esac
+}
+
 cmd_probe_all_inner() {
   local kind="$1"
   local bin="$2"
@@ -630,7 +690,10 @@ cmd_probe_all_inner() {
   local h
   local batch=0
   local probe_hosts_file="$STATE_DIR/probe.hosts.$$"
+  local quic_dir="$STATE_DIR/probe.quic.$$"
   rm -f "$probe_hosts_file"
+  rm -rf "$quic_dir"
+  mkdir -p "$quic_dir" 2>/dev/null
   if [ -n "$target" ]; then
     printf '%s\n' "$(resolve_probe_target "$target")" > "$probe_hosts_file"
   else
@@ -643,6 +706,7 @@ cmd_probe_all_inner() {
     printf 'H\t%s\t%s\n' "$i" "$h"
     i=$((i + 1))
   done < "$probe_hosts_file"
+  _probe_quic_batch "$probe_hosts_file" "$quic_dir"
   if [ "$kind" = curl ]; then
     _probe_curl_caps "$bin"
     detect_pq_curve "$bin"
@@ -659,6 +723,13 @@ cmd_probe_all_inner() {
       while [ "$k" -le 4 ]; do
         if [ "$kind" = wget ] && [ "$k" = 3 ]; then
           r="skip tls_version_unknown"
+        elif [ "$k" = 4 ]; then
+          r=$(_probe_quic_result "$quic_dir" "$i" "$h")
+          # No Java helper on this device: fall back to curl's own HTTP/3 if it
+          # has one (and to skip when it does not).
+          if [ "$r" = "skip no_java" ]; then
+            r=$(probe_attempt "$kind" "$bin" "$h" 4)
+          fi
         else
           r=$(probe_attempt "$kind" "$bin" "$h" "$k")
         fi
@@ -677,8 +748,17 @@ cmd_probe_all_inner() {
       local st4="${r4%% *}"
       if [ "$st4" = "ok" ]; then
         printf 'QUIC_STATUS\t%s\t%s\tok\tQUIC (HTTP/3) доступен\n' "$i" "$h"
-      elif { [ "$st2" = "ok" ] || [ "$st3" = "ok" ]; } && [ "$st4" = "fail" ]; then
-        printf 'QUIC_STATUS\t%s\t%s\tfailed\tQUIC (HTTP/3) недоступен, HTTPS доступен\n' "$i" "$h"
+      elif [ "$st4" = "fail" ]; then
+        case "${r4#* }" in
+          quic_spoof)
+            # A Retry whose integrity tag verifies only for someone who saw our
+            # Initial: active forgery, not a silent drop.
+            printf 'QUIC_STATUS\t%s\t%s\tblocked\tQUIC (HTTP/3) глушится провайдером, HTTPS доступен\n' "$i" "$h" ;;
+          *)
+            if [ "$st2" = "ok" ] || [ "$st3" = "ok" ]; then
+              printf 'QUIC_STATUS\t%s\t%s\tfailed\tQUIC (HTTP/3) недоступен, HTTPS доступен\n' "$i" "$h"
+            fi ;;
+        esac
       fi
       if [ "$kind" != curl ] || [ "$st2" = skip ] || [ "$st3" = skip ]; then
         :
@@ -730,6 +810,7 @@ cmd_probe_all_inner() {
   wait
   PROBE_WORKERS=""
   rm -f "$probe_hosts_file"
+  rm -rf "$quic_dir"
 }
 
 cmd_tcp16_status() {
@@ -2543,7 +2624,7 @@ cmd_probe_dpi() {
   fi
   mkdir -p "$STATE_DIR"
   probe_claim || return 1
-  trap '_probe_reap_workers; rm -f "$STATE_DIR/probe.hosts.$$"; rm -rf "$STATE_DIR/dns.$$"; cleanup_probe_app_rule; probe_release' EXIT
+  trap '_probe_reap_workers; rm -f "$STATE_DIR/probe.hosts.$$"; rm -rf "$STATE_DIR/dns.$$" "$STATE_DIR/probe.quic.$$"; cleanup_probe_app_rule; probe_release' EXIT
   trap 'exit 130' INT TERM
   setup_probe_app_rule
 
