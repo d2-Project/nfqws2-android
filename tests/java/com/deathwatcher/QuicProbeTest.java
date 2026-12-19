@@ -1,11 +1,10 @@
 package com.deathwatcher;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
-import java.net.SocketException;
-import java.net.SocketTimeoutException;
 import java.util.Arrays;
 
 public final class QuicProbeTest {
@@ -257,7 +256,7 @@ public final class QuicProbeTest {
                     } catch (Exception ignored) {
                     }
                 }
-            } catch (SocketTimeoutException | SocketException e) {
+            } catch (IOException e) {
                 // The probe is done and the socket is closed.
             }
         }, "quic-test-server");

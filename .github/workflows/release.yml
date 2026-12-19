@@ -23,15 +23,19 @@ jobs:
     uses: ./.github/workflows/build-pkglist.yml
 
   # The fast suite runs on every pull request; the full one is reserved for
-  # tags, where it gates the release. It needs lua5.4 (luac -p) and a Chromium
-  # build for the layout suite, both absent from the default runner image.
+  # tags, where it gates the release. It needs lua5.4 (luac -p), a Chromium
+  # build for the layout suite and Roboto (the font the UI is designed for —
+  # the runner's DejaVu fallback is wider and overflows the rail labels).
   full-suite:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
 
-      - name: Lua interpreter
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq lua5.4 luajit
+      - name: Lua interpreter and Roboto font
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq lua5.4 luajit
+          sudo apt-get install -y -qq fonts-roboto || sudo apt-get install -y -qq fonts-roboto-unhinted
 
       - uses: actions/setup-node@v7
         with:
