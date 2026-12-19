@@ -148,6 +148,17 @@
       "label": "rust (10.12)",
       "date": "2026-12-10T00:00:00Z",
       "use": "Схема проверок tests 0-8 и правила вердиктов перенесены в lib/ctl/probe.sh: эталон DNS из собственного прогона (live_truth), SPOOF vs DROP, NO CA BUNDLE вне знаменателя, RedirSuspect, NoIpv6, подбор белого SNI по AS (тест 4). Код не переносился: только логика и пороги, средствами curl/wget."
+    },
+    {
+      "id": "kinlay0",
+      "name": "zapret2-discord-youtube-strats — стратегии и Lua kinlay0",
+      "repo": "kinlay0/zapret2-discord-youtube-strats",
+      "branch": "main",
+      "track": "commits",
+      "ref": "3b7ece9a067fed22957aad861d00b3048fc0a0f3",
+      "label": "v1.2.1 (10.12)",
+      "date": "2026-12-10T12:47:07Z",
+      "use": "32 .conf (alt14e–syndata, включая exp16) и lua/fake-switch.lua. v1.2.1: EXP16 — fake_switch меняет TLS-фейк каждые 64 ClientHello (mode=fake, tls_mod=rnd,dupsid, multisplit pos=2,sniext+1,midsld) и новый lua/fake-switch.lua; пул фейков в exp16.conf повторяет 14 tls-блобов из blobs.lua. Обновление ipset-списка kinlay0 не переносилось: lists/ipset.list ведётся из другого источника. service.bat, utils/ws-proxy и docs/WsProxy.md относятся к Windows."
     }
   ]
 }

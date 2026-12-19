@@ -597,6 +597,7 @@ nfqws2-keenetic-selector f4951029fbbadbb169e178268e937dae75fabc7f
 nfqws-menu-openwrt c3f622cf26b0b5cc178fe9b1f5b3114550f16dd0
 netzapret 2999643a15a35dacc1202eba813fcb1dfdd89924
 dpi-detector 1f7a2c1c1555c6347fb4535a5425a9a5c463382d
+kinlay0 3b7ece9a067fed22957aad861d00b3048fc0a0f3
 UPSTREAM_REFS
 section "Android native build patches"
 native_build=$(cat "$REPO_DIR/.github/scripts/build-android-binaries.sh")
