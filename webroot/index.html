@@ -512,6 +512,29 @@
 
   <!-- Diagnostics -->
   <section class="page" data-page="diag" aria-label="Диагностика" data-ta="aria-label">
+    <div class="subhead-row mt-0">
+      <h2 class="subhead" data-t>X-Ray запросов</h2>
+      <button class="btn tonal sm with-icon state" id="xray-pulse-btn" onclick="xrayPulse()">
+        <svg aria-hidden="true" class="icon s18"><use href="#i-medical"/></svg><span data-t>Импульс</span>
+      </button>
+    </div>
+    <div class="helper" id="xray-state"></div>
+    <div class="helper" id="xray-hint" hidden></div>
+    <div class="row" id="xray-debug-row" hidden>
+      <button class="btn tonal sm with-icon state" onclick="xrayEnableDebug()">
+        <svg aria-hidden="true" class="icon s18"><use href="#i-config"/></svg><span data-t>Включить отладку</span>
+      </button>
+    </div>
+    <div class="list">
+      <label class="list-item clickable state">
+        <span class="li-text"><span class="li-primary" data-t>Живой режим</span></span>
+        <span class="li-trail">
+          <input type="checkbox" class="switch" role="switch" id="xray-live" aria-label="Живой режим" data-ta="aria-label"
+                 onchange="xraySetLive(this.checked)">
+        </span>
+      </label>
+    </div>
+    <div class="list" id="xray-list"></div>
     <h2 class="subhead" data-t>Ядро и правила</h2>
     <div class="list" id="doc"></div>
     <div class="subhead-row">

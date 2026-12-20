@@ -1911,6 +1911,141 @@ assert_eq "stub" "$(printf '%s\n' "$dns_out" | awk -F'\t' '$3 == "MockA" { print
 rm -f "$MOCK_DIR/dot_runs" "$MOCK_DIR/dot_input" "$MOCK_DIR/doh_blocked" "$MOCK_DIR/dns_retry_done" "$MOCKBIN/nslookup"
 cp "$SANDBOX/curl.keep" "$MOCKBIN/curl"
 
+section "X-Ray: debug log events, state and NFQUEUE counters"
+
+# nfqws2 writes the debug log (LOG_LEVEL=1) as plain lines without timestamps;
+# Lua DLOG lines carry the "LUA: " prefix. The X-Ray card reads only the
+# interesting lines of one request and the NFQUEUE counters around it.
+mkdir -p "$SANDBOX/xray/bin" "$SANDBOX/xray/logs" "$SANDBOX/xray/state" "$SANDBOX/xray/proc/netfilter"
+cat > "$SANDBOX/xray/bin/iptables" <<'X'
+#!/bin/sh
+printf 'Chain nfqws_qout (policy ACCEPT 0 packets, 0 bytes)\n'
+printf '    pkts      bytes target     prot opt in     out     source               destination\n'
+printf '      12     3456 NFQUEUE    tcp  --  *      *       0.0.0.0/0            0.0.0.0/0\n'
+printf '       1      200 nfqws_qin tcp  --  *      *       0.0.0.0/0            0.0.0.0/0\n'
+X
+cat > "$SANDBOX/xray/bin/ip6tables" <<'X'
+#!/bin/sh
+printf 'Chain nfqws_post (policy ACCEPT 0 packets, 0 bytes)\n'
+printf '    pkts      bytes target     prot opt in     out     source               destination\n'
+printf '       5      500 NFQUEUE    tcp  --  *      *       ::/0                 ::/0\n'
+X
+chmod 0755 "$SANDBOX/xray/bin/iptables" "$SANDBOX/xray/bin/ip6tables"
+printf '100 1234 0 2 1024 4 2 0 0\n' > "$SANDBOX/xray/proc/netfilter/nfnetlink_queue"
+cat > "$SANDBOX/xray/logs/nfqws2-debug.log" <<'LOG'
+packet: id=1 len=517 mark=00000000 ifin=wlan0(1) ifout=wlan0(1)
+IP4: ... TCP: len=517 : 16030100c0 16030100c0 ...
+desync profile search for client ip=203.0.113.9 port=443 icmp=0:0 l7proto=tls ssid='' mark=0x00000000 hostname='youtube.com'
+desync profile 3 (fake_tls_auto) matches
+packet: id=1 pass modified. len 517 => 517
+LUA: fake: 16030100c00102030405060708090a0b0c0d0e0f  ................ ...
+rawsend repeats=8 size=517 ifout=wlan0 fwmark=00000000
+LUA: multisplit: sending part 1 0-1 len=2 seqovl=661 : 1603 ...
+LUA: multisplit: sending part 2 2-516 len=515 seqovl=0 : 0100 ...
+LUA: apply_fooling: calling 'badsum'
+LUA: apply_fooling: discovered autottl 4
+LUA: fake: sending fake #2 TTL=4 len=517
+got cached ttl 3
+got cached ttl 3
+retrans threshold reached : 2/3
+LUA: fake_switch[fake_switch_3_1] no valid TLS blobs
+packet: id=2 len=40 mark=00000000 ifin=wlan0(1) ifout=wlan0(1)
+packet: id=2 pass unmodified
+packet: id=3 len=40 mark=00000000 ifin=wlan0(1) ifout=wlan0(1)
+packet: id=3 drop
+LOG
+
+xray_run() {
+  PATH="$SANDBOX/xray/bin:$PATH" sh -c '
+    MODDIR="$1"; X="$2"; shift 2
+    CONFDIR="$X/conf"; mkdir -p "$CONFDIR"
+    . "$MODDIR/lib/core.sh"
+    . "$MODDIR/lib/ctl/xray.sh"
+    LOG_DIR="$X/logs"; ARGS_FILE="$X/state/last.args"; STATE_DIR="$X/state"
+    NFQUEUE_NUM=100; PROC_NET_ROOT="$X/proc"
+    IPV6_ENABLED="${XRAY_IPV6:-0}"
+    LOG_LEVEL="${XRAY_LL:-1}"
+    is_running() { [ "${XRAY_RUN:-1}" = "1" ]; }
+    probe_tool() { echo "curl /bin/curl"; }
+    probe_attempt() {
+      printf "LUA: fake: sending fake #1 TTL=3 len=517\n" >> "$LOG_DIR/nfqws2-debug.log"
+      printf "LUA: apply_fooling: calling badsum\n" >> "$LOG_DIR/nfqws2-debug.log"
+      printf "packet: id=9 pass modified. len 517 => 517\n" >> "$LOG_DIR/nfqws2-debug.log"
+      echo "ok 42"
+    }
+    sleep() { :; }
+    cmd_xray "$@"
+  ' _ "$MODDIR" "$SANDBOX/xray" "$@"
+}
+xray_log_size() { wc -c < "$SANDBOX/xray/logs/nfqws2-debug.log" | tr -d ' '; }
+
+printf -- '--debug=@%s/logs/nfqws2-debug.log --qnum=100\n' "$SANDBOX/xray" > "$SANDBOX/xray/state/last.args"
+xray_out=$(xray_run events 0)
+assert_eq "$(xray_log_size)" "$(printf '%s\n' "$xray_out" | awk -F'\t' '$1 == "XRAY_EVENTS" { print $2 }')" "events reports the log size as the next offset"
+assert_contains "$xray_out" "$(printf 'XRAY_EVENT\thost\tyoutube.com')" "hostname from the profile search is an event"
+assert_contains "$xray_out" "$(printf 'XRAY_EVENT\tprofile\tfake_tls_auto')" "matched profile is an event"
+assert_contains "$xray_out" "$(printf 'XRAY_EVENT\tfake\tlen>=20')" "fake payload hexdump is summarized as its length"
+assert_contains "$xray_out" "$(printf 'XRAY_EVENT\traw\trepeats=8 size=517')" "rawsend is reported without ifout noise"
+assert_contains "$xray_out" "$(printf 'XRAY_EVENT\tsplit\tmultisplit: sending part 1 0-1 len=2 seqovl=661')" "split part is reported without its hexdump"
+assert_contains "$xray_out" "$(printf 'XRAY_EVENT\tfool\tbadsum')" "fooling option is an event"
+assert_contains "$xray_out" "$(printf 'XRAY_EVENT\tttl\tdiscovered autottl 4')" "autottl discovery is an event"
+assert_contains "$xray_out" "$(printf 'XRAY_EVENT\tfake\tsending fake #2 TTL=4 len=517')" "explicit fake send keeps its number, TTL and length"
+assert_contains "$xray_out" "$(printf 'XRAY_EVENT\tttl\tTTL 3')" "cached TTL is an event"
+assert_eq "1" "$(printf '%s\n' "$xray_out" | grep -c "$(printf 'XRAY_EVENT\tttl\tTTL 3')")" "repeated lines collapse into one event"
+assert_contains "$xray_out" "$(printf 'XRAY_EVENT\tretrans\t2/3')" "retransmit threshold is an event"
+assert_contains "$xray_out" "$(printf 'XRAY_EVENT\twarn\tfake_switch[fake_switch_3_1] no valid TLS blobs')" "missing TLS blobs for fake_switch are a warning"
+assert_contains "$xray_out" "$(printf 'XRAY_COUNTS\t1\t1\t1')" "packet outcomes are counted: modified, unmodified, dropped"
+assert_not_contains "$xray_out" "16030100c0" "packet hexdumps do not leak into the event list"
+
+xray_state=$(XRAY_IPV6=1 xray_run state)
+assert_eq "$(printf 'XRAY_STATE\t1\t1\t1\t100\t17\t3956\t6\t%s' "$(xray_log_size)")" "$xray_state" "state sums IPv4 and IPv6 NFQUEUE counters and queue drops"
+assert_eq "$(printf 'XRAY_STATE\t1\t1\t1\t100\t12\t3456\t6\t%s' "$(xray_log_size)")" "$(XRAY_IPV6=0 xray_run state)" "IPv6 rules are skipped when IPv6 is disabled"
+assert_eq "$(printf 'XRAY_STATE\t0\t1\t0\t100\t0\t0\t0\t%s' "$(xray_log_size)")" "$(XRAY_RUN=0 xray_run state)" "a stopped service reports zero counters"
+assert_eq "$(XRAY_LL=0 xray_run state | cut -f4)" "1" "debug_active follows the running process args, not only LOG_LEVEL"
+printf -- '--qnum=100\n' > "$SANDBOX/xray/state/last.args"
+assert_eq "$(xray_run state | cut -f4)" "0" "a process started without the debug target is not debug_active"
+printf -- '--debug=@%s/logs/nfqws2-debug.log --qnum=100\n' "$SANDBOX/xray" > "$SANDBOX/xray/state/last.args"
+
+pulse_out=$(XRAY_RUN=0 xray_run pulse)
+assert_contains "$pulse_out" "$(printf 'XRAY_PULSE\tstopped\t')" "pulse on a stopped service is refused with a reason"
+assert_not_contains "$pulse_out" "XRAY_TRIGGER" "a stopped service sends no probe"
+
+printf -- '--qnum=100\n' > "$SANDBOX/xray/state/last.args"
+assert_contains "$(XRAY_LL=0 xray_run pulse)" "$(printf 'XRAY_PULSE\toff\t')" "pulse without LOG_LEVEL explains that debug is off"
+assert_contains "$(XRAY_LL=1 xray_run pulse)" "$(printf 'XRAY_PULSE\trestart\t')" "LOG_LEVEL=1 without a restart asks for a restart"
+printf -- '--debug=@%s/logs/nfqws2-debug.log --qnum=100\n' "$SANDBOX/xray" > "$SANDBOX/xray/state/last.args"
+
+pulse_out=$(xray_run pulse)
+assert_contains "$pulse_out" "$(printf 'XRAY_TRIGGER\tok\t42\tyoutube.com')" "pulse triggers a TLS probe and reports its verdict"
+assert_contains "$pulse_out" "$(printf 'XRAY_EVENT\tfake\tsending fake #1 TTL=3 len=517')" "pulse returns events written during the probe"
+assert_contains "$pulse_out" "$(printf 'XRAY_COUNTS\t1\t0\t0')" "pulse counts only packets of the probe window"
+assert_contains "$pulse_out" "$(printf 'XRAY_DELTA\t0\t0\t0')" "pulse reports the NFQUEUE delta"
+assert_eq "$(xray_log_size)" "$(printf '%s\n' "$pulse_out" | awk -F'\t' '$1 == "XRAY_EVENTS" { print $2 }')" "pulse advances the log offset"
+assert_contains "$pulse_out" "$(printf 'XRAY_PULSE\tok\tyoutube.com')" "pulse completes with ok"
+assert_not_contains "$pulse_out" "$(printf 'XRAY_EVENT\thost\tyoutube.com')" "pulse reads only the lines appended after its offset"
+assert_contains "$(xray_run pulse 'bad domain!')" "$(printf 'XRAY_PULSE\terror\t')" "an invalid domain is rejected before probing"
+
+# Offset-driven reads: new lines only, and a truncated log restarts from its end.
+: > "$SANDBOX/xray/logs/nfqws2-debug.log"
+printf 'got cached ttl 5\n' >> "$SANDBOX/xray/logs/nfqws2-debug.log"
+xray_off=$(xray_log_size)
+printf 'packet: id=7 drop\n' >> "$SANDBOX/xray/logs/nfqws2-debug.log"
+xray_ev=$(xray_run events "$xray_off")
+assert_contains "$xray_ev" "$(printf 'XRAY_COUNTS\t0\t0\t1')" "events from an offset count only the new lines"
+assert_not_contains "$xray_ev" "$(printf 'XRAY_EVENT\tttl\tTTL 5')" "lines before the offset are not replayed"
+assert_eq "$(xray_log_size)" "$(printf '%s\n' "$xray_ev" | awk -F'\t' '$1 == "XRAY_EVENTS" { print $2 }')" "events returns the new offset"
+: > "$SANDBOX/xray/logs/nfqws2-debug.log"
+printf 'packet: id=8 pass modified. len 10 => 10\n' >> "$SANDBOX/xray/logs/nfqws2-debug.log"
+xray_ev=$(xray_run events 999999)
+assert_not_contains "$xray_ev" "$(printf 'XRAY_EVENT\t')" "an offset past the log end replays nothing"
+assert_eq "$(xray_log_size)" "$(printf '%s\n' "$xray_ev" | awk -F'\t' '$1 == "XRAY_EVENTS" { print $2 }')" "an offset past the log end resets to the current size"
+
+ctl xray state
+assert_rc 0 "$ctl_rc" "xray state is dispatched by the ctl"
+assert_eq "0" "$(printf '%s\n' "$ctl_out" | awk -F'\t' '$1 == "XRAY_STATE" { print $2 }')" "the ctl reports a stopped service for xray state"
+ctl xray bogus
+assert_rc 1 "$ctl_rc" "an unknown xray action fails"
+
 section "TCP16 volume probe: the step that died is the mark"
 
 # The transfer-window filter cuts a session after a volume, so the probe has to

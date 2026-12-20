@@ -15,6 +15,7 @@ const vm = require('vm');
 const REPO = path.resolve(__dirname, '..', '..');
 const TEST_JS = path.join(REPO, 'webroot', 'js', 'test.js');
 const SETTINGS_JS = path.join(REPO, 'webroot', 'js', 'settings.js');
+const DIAG_JS = path.join(REPO, 'webroot', 'js', 'diag.js');
 
 const { sect, ok, fail, eq, truthy, finish } = require('./lib/assert');
 
@@ -54,6 +55,7 @@ const sandbox = {
 vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync(TEST_JS, 'utf8'), sandbox);
 vm.runInContext(fs.readFileSync(SETTINGS_JS, 'utf8'), sandbox);
+vm.runInContext(fs.readFileSync(DIAG_JS, 'utf8'), sandbox);
 
 // ── 1. Error classification dictionary ─────────────────────────────────────
 sect('DPI error classification');
@@ -684,6 +686,75 @@ eq('Выбрано 2: alt, exp', sandbox.$('bench-select-summary').textContent, 
   vm.runInContext("dnsResults = { 0: { udp: 'fail', doh: 'ok', dot: 'mitm', subst: 'ok' } }; renderDnsVerdict($('dns-verdict'));", sandbox);
   const dotMitmVerdictHtml = vm.runInContext("($('dns-verdict') || {}).innerHTML || ''", sandbox);
   truthy(dotMitmVerdictHtml.includes('DoT перехватывается') && dotMitmVerdictHtml.includes('helper err'), 'renderDnsVerdict surfaces DoT TLS MITM alongside UDP fail');
+
+  // ── X-Ray: debug log events and NFQUEUE counters ──────────────────────────
+  sect('X-Ray');
+  sandbox.currentPage = 'control';
+  sandbox.setInterval = () => 7;
+  sandbox.clearInterval = () => {};
+  let xrayHtml = '';
+  sandbox.setHTML = (id, html) => { if(id === 'xray-list') xrayHtml = html; };
+
+  sandbox.xrayLine('XRAY_STATE\t1\t1\t1\t100\t12\t3456\t6\t900');
+  truthy(sandbox.$('xray-state').textContent.includes('отладка включена') &&
+    sandbox.$('xray-state').textContent.includes('12') &&
+    sandbox.$('xray-state').textContent.includes('3.4 КБ'),
+    'xray state renders counters and debug state');
+  truthy(sandbox.$('xray-hint').hidden && sandbox.$('xray-debug-row').hidden,
+    'an active debug log needs no hint or enable button');
+
+  sandbox.xrayLine('XRAY_STATE\t1\t0\t0\t100\t0\t0\t0\t0');
+  truthy(sandbox.$('xray-state').textContent.includes('отладка выключена') &&
+    !sandbox.$('xray-hint').hidden && !sandbox.$('xray-debug-row').hidden,
+    'debug off shows the hint and the enable button');
+
+  sandbox.xrayLine('XRAY_PULSE\toff\tВключите отладку');
+  truthy(sandbox.$('xray-hint').textContent === 'Включите отладку' && !sandbox.$('xray-debug-row').hidden,
+    'pulse off repeats the backend reason and keeps the enable button');
+
+  sandbox.xrayLine('XRAY_STATE\t1\t1\t1\t100\t12\t3456\t6\t900');
+  vm.runInContext("xrayTrigger = null; xrayEvents = []; xrayCounts = null; xrayDelta = null; xrayPulseInfo = null;", sandbox);
+  sandbox.xrayLine('XRAY_TRIGGER\tok\t42\tyoutube.com');
+  sandbox.xrayLine('XRAY_EVENT\thost\tyoutube.com');
+  sandbox.xrayLine('XRAY_EVENT\tfake\tsending fake #1 TTL=3 len=517');
+  sandbox.xrayLine('XRAY_COUNTS\t3\t1\t0');
+  sandbox.xrayLine('XRAY_DELTA\t4\t512\t0');
+  truthy(xrayHtml.includes('Импульс: youtube.com') && xrayHtml.includes('Ответ за 42 мс'),
+    'xray renders the pulse trigger and its latency');
+  truthy(xrayHtml.includes('Фейк-пакет') && xrayHtml.includes('sending fake #1 TTL=3 len=517'),
+    'xray renders parsed events with their kind label');
+  truthy(xrayHtml.includes('изменено 3') && xrayHtml.includes('отброшено 0'),
+    'xray renders packet outcome counts');
+  truthy(xrayHtml.includes('NFQUEUE за импульс: +4 пакетов'), 'xray renders the NFQUEUE delta');
+
+  sandbox.xrayLine('XRAY_TRIGGER\tfail\ttimeout\tyoutube.com');
+  truthy(xrayHtml.includes('Причина: Нет ответа (Timeout)'), 'a failed pulse maps the probe reason for the user');
+
+  vm.runInContext("xrayEvents = []; xrayTrigger = null; xrayCounts = null; xrayDelta = null; renderXray();", sandbox);
+  truthy(xrayHtml.includes('Нажмите «Импульс»'), 'an idle card explains what the pulse does');
+
+  sandbox.ctlx = async (args, ms, onLine) => {
+    if(args[0] === 'xray' && args[1] === 'pulse'){
+      ['XRAY_STATE\t1\t1\t1\t100\t1\t100\t0\t50',
+       'XRAY_TRIGGER\tok\t17\tyoutube.com',
+       'XRAY_EVENT\tprofile\tfake_tls_auto',
+       'XRAY_COUNTS\t1\t0\t0',
+       'XRAY_DELTA\t1\t100\t0',
+       'XRAY_EVENTS\t50',
+       'XRAY_PULSE\tok\tyoutube.com'].forEach(l => onLine && onLine(l));
+      return {code: 0, out: ''};
+    }
+    return {code: 0, out: ''};
+  };
+  await sandbox.xrayPulse();
+  truthy(xrayHtml.includes('Импульс: youtube.com') && xrayHtml.includes('Профиль'),
+    'xrayPulse renders streamed lines');
+  truthy(vm.runInContext('xrayOffset', sandbox) === 50, 'xrayPulse adopts the new log offset');
+
+  sandbox.xraySetLive(true);
+  truthy(vm.runInContext('xrayLive', sandbox) === true, 'xraySetLive starts live polling');
+  sandbox.xraySetLive(false);
+  truthy(vm.runInContext('xrayLive', sandbox) === false, 'xraySetLive stops live polling');
 
   finish();
 })().catch(e => {

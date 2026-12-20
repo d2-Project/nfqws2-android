@@ -26,7 +26,7 @@ rm -f "$MODPATH"/*.zip
 for f in \
   service.sh action.sh post-fs-data.sh boot-completed.sh uninstall.sh \
   lib/common.sh lib/core.sh lib/conf.sh lib/fw.sh lib/bench.sh lib/net.sh lib/probe.sh lib/system.sh \
-  lib/ctl/core.sh lib/ctl/conf.sh lib/ctl/catalog.sh lib/ctl/status.sh lib/ctl/lint.sh lib/ctl/logs.sh lib/ctl/probe.sh lib/ctl/smart.sh lib/ctl/bench.sh \
+  lib/ctl/core.sh lib/ctl/conf.sh lib/ctl/catalog.sh lib/ctl/status.sh lib/ctl/lint.sh lib/ctl/logs.sh lib/ctl/probe.sh lib/ctl/smart.sh lib/ctl/bench.sh lib/ctl/xray.sh \
   bin/nfqws2-ctl system/bin/nfqws2-ctl defaults/nfqws2.conf \
   "binaries/$BIN/nfqws2"
 do

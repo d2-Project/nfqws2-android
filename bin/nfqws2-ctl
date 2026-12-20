@@ -26,6 +26,7 @@ ctl_need() {
       ctl_probe) . "$MODDIR/lib/ctl/probe.sh" ;;
       ctl_smart) . "$MODDIR/lib/ctl/smart.sh" ;;
       ctl_bench) . "$MODDIR/lib/ctl/bench.sh" ;;
+      ctl_xray) . "$MODDIR/lib/ctl/xray.sh" ;;
     esac
   done
 }
@@ -33,7 +34,7 @@ ctl_need() {
 _ctl_load_conf() {
   local cmd="$1"
   case "$cmd" in
-    json-status|is-running|get-conf|get-strategy|get-list|get-list-chunk|list-line-count|get-logs|list-apps|probe-cancel|upload|changelog|clear-logs)
+    json-status|is-running|get-conf|get-strategy|get-list|get-list-chunk|list-line-count|get-logs|list-apps|probe-cancel|upload|changelog|clear-logs|xray)
       load_conf_fast >/dev/null 2>&1 ;;
     *)
       load_conf >/dev/null 2>&1 ;;
@@ -383,6 +384,7 @@ case "$1" in
       *) echo "list|auto|all" >&2; exit 1 ;; esac ;;
   list-apps) ctl_need ctl_conf; cmd_list_apps "$2" ;;
   get-logs) ctl_need ctl_logs; cmd_get_logs "$2" "$3" "$4" ;;
+  xray) ctl_need probe ctl_probe ctl_xray; cmd_xray "${2:-state}" "$3" ;;
   export-logs) ctl_need net fw bench system ctl_conf ctl_lint ctl_logs; cmd_export_logs "$2" ;;
   wifi-ssid) ctl_need net; current_ssid || exit 1 ;;
   current-network) ctl_need net; current_network_title 2>/dev/null || echo "unknown" ;;
@@ -458,7 +460,7 @@ case "$1" in
     echo "         list-strategies get-strategy set-strategy strategy-get-b64 strategy-save-b64 strategy-reset" >&2
     echo "         import-add-b64 list-imports get-import-merged-b64 rename-import delete-import" >&2
     echo "         get-list save-list-b64 list-update add-domain clear-auto reset-lists set set-mode list-apps" >&2
-    echo "         get-logs export-logs clear-logs wifi-ssid backup-create backup-list backup-restore backup-restore-b64 probe-dpi probe-stability probe-cancel net-info dpi-distance bench-strategies check-domain domain-check page-hosts lint lint-lists" >&2
+    echo "         get-logs export-logs clear-logs xray wifi-ssid backup-create backup-list backup-restore backup-restore-b64 probe-dpi probe-stability probe-cancel net-info dpi-distance bench-strategies check-domain domain-check page-hosts lint lint-lists" >&2
     echo "         smart-status smart-sites smart-export smart-import-b64 smart-learn-once smart-bench smart-apply-variant smart-turbo smart-reset" >&2
     echo "         home-pause net-recheck upload share changelog" >&2
     echo "         current-network list-net-strategies clear-net-strategies googlevideo-discovery tg-affinity" >&2
