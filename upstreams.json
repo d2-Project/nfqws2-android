@@ -1,7 +1,7 @@
 {
   "about": "Что взято из чужих проектов и до какой версии. Обновляется при каждом переносе изменений; читает трекер обновлений и тесты целостности.",
-  "updated": "2026-12-19",
-  "module": "nfqws2-android v3.3.2",
+  "updated": "2026-12-21",
+  "module": "nfqws2-android v3.4.0",
   "projects": [
     {
       "id": "zapret2",
@@ -66,10 +66,10 @@
       "branch": "main",
       "path": "files/Zapret2/zapret2",
       "track": "commits",
-      "ref": "6dfe9175d7df79c9a71d6b1b3477577e6c4a14d2",
-      "label": "v5.118 (16.12)",
-      "date": "2026-12-16T16:08:59Z",
-      "use": "В 5.118 изменено обновление пакетов zapret2 и LuCI на OpenWrt. Стратегии и списки в files/Zapret2/zapret2 не изменились. Домен xiaozhi.me из предыдущего переноса сохранён в обоих списках исключений."
+      "ref": "f1552c1131f9896304591b2cbfc4db9dd7ea2b16",
+      "label": "v5.125 (21.12)",
+      "date": "2026-12-21T16:39:37Z",
+      "use": "Обновления Steer и LuCI относятся к роутерам. В files/Zapret2/zapret2 содержимое не изменилось."
     },
     {
       "id": "nfqws2-keenetic",
@@ -133,10 +133,10 @@
       "repo": "RixyPow/netzapret",
       "branch": "master",
       "track": "commits",
-      "ref": "2999643a15a35dacc1202eba813fcb1dfdd89924",
-      "label": "v1.12.1 (18.12)",
-      "date": "2026-12-18T10:54:29Z",
-      "use": "v1.12.1 — только версия в Directory.Build.props, карточка выпуска и release-notes. Списки и подсети не менялись. Ранее перенесённые шесть подсетей Discord из discord-voice-net.txt по-прежнему покрыты 34.0.0.0/15 и 35.208.0.0/13 в lists/ipset.list и defaults/lists/ipset.list. Изменения интерфейса и драйверов Windows не переносились."
+      "ref": "556c2cfaf45026e0ddf53ecbd83631f1cbe01457",
+      "label": "v1.13.1 (21.12)",
+      "date": "2026-12-21T09:04:24Z",
+      "use": "Пять новых подсетей Roblox уже покрыты ipset.list, два адреса Fortnite входят в awsglobalaccelerator.com и amazonaws.com. Ограничитель RST в video.lua относится к отсутствующему в модуле nz_first2."
     },
     {
       "id": "dpi-detector",
