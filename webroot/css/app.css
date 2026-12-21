@@ -52,6 +52,40 @@ pre.appear > * { animation: none; }
 #bench-select-list { flex: 1 1 auto; min-height: 96px; }
 #strat-presets-view, #strat-catalogs-view { display: flex; flex-direction: column; }
 #strategy-list .list-item { min-height: 56px; }
+#builder-body { margin: -6px; padding: 6px; }
+#builder-tabs .seg { padding: 0 4px; font-size: var(--ts-label-medium); }
+#builder-sheet .sheet-actions .btn { padding-inline: 12px; }
+#builder-sheet .list-item { min-height: 56px; }
+#builder-sheet .list-item:only-child, #builder-sheet label.list-item:not(.list > *) {
+  border-radius: var(--shape-large);
+}
+.builder-field {
+  position: relative; min-height: 56px; border-radius: var(--shape-extra-small) var(--shape-extra-small) 0 0;
+  background: var(--md-sys-color-surface-container-highest);
+  box-shadow: inset 0 -1px 0 var(--md-sys-color-on-surface-variant);
+}
+.builder-field span {
+  position: absolute; top: 6px; left: 16px; pointer-events: none;
+  font-size: var(--ts-body-small); color: var(--md-sys-color-on-surface-variant);
+}
+.builder-field select {
+  display: block; width: 100%; height: 56px; padding: 18px 12px 0;
+  background: transparent; color: inherit; border: 0; font: inherit;
+}
+.builder-field option { background: var(--md-sys-color-surface-container-highest); }
+#builder-file { overflow-wrap: anywhere; font-weight: var(--w-medium); }
+#builder-preview, #builder-message {
+  margin: 0; overflow-wrap: anywhere; white-space: pre-wrap;
+  font-size: var(--ts-body-small); line-height: var(--lh-body-small);
+}
+#builder-preview {
+  padding: 12px; border-radius: var(--shape-medium);
+  background: var(--md-sys-color-surface-container-highest);
+}
+#builder-message { flex: none; max-height: 14dvh; overflow-y: auto; color: var(--md-sys-color-on-surface-variant); }
+@media (max-height: 480px) {
+  #builder-sheet { gap: 8px; max-height: 96dvh; padding-bottom: calc(8px + var(--bottom-inset)); }
+}
 @media (min-height: 600px) {
   #strategy-body > [role="tabpanel"] { flex: 1 1 auto; min-height: 112px; }
   #strategy-list, #catalog-list { min-height: 112px; }

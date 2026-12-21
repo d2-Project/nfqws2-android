@@ -114,19 +114,37 @@ case "$1" in
     # Normalize legacy Keenetic import to builtin strategy format
     case "$2" in imp:*) normalize_import "$f" ;; *) cat "$f" ;; esac \
       | b64e ;;
-  strategy-save-b64)
+  strategy-save-b64|strategy-lint-b64|strategy-create-b64)
     ctl_need ctl_conf
     n="$2"; t="$STATE_DIR/strat_save.$$.tmp"; test_conf="$STATE_DIR/strat_test.$$.tmp"
     case "$n" in default|'') echo "Стандартную стратегию редактируйте во вкладке «Конфиг»" >&2; exit 1 ;; esac
     strategy_name_ok "${n#imp:}" || { echo "Некорректное имя" >&2; exit 1; }
-    strategy_file "$n" >/dev/null || { echo "Стратегия не найдена" >&2; exit 1; }
+    if [ "$1" = strategy-save-b64 ]; then
+      strategy_file "$n" >/dev/null || { echo "Стратегия не найдена" >&2; exit 1; }
+    else
+      ctl_need ctl_lint
+      case "$n" in
+        [!a-zA-Z0-9]*|*[!a-zA-Z0-9_-]*) echo "Некорректное имя" >&2; exit 1 ;;
+      esac
+      [ "${#n}" -le 48 ] || { echo "Слишком длинное имя" >&2; exit 1; }
+      dst="$USER_STRATEGIES_DIR/$n.conf"
+      if strategy_builtin_file "$n" >/dev/null || [ -e "$dst" ] || [ -L "$dst" ]; then
+        echo "$(M 'Такая стратегия уже есть' 'Strategy already exists')" >&2; exit 1
+      fi
+    fi
     trap 'rm -f "$t.raw" "$t" "$test_conf"' EXIT
     trap 'trap - EXIT; rm -f "$t.raw" "$t" "$test_conf"; exit 130' INT TERM
     if ! b64d "$3" > "$t.raw"; then echo "Некорректный base64" >&2; exit 1; fi
-    tr -d '\r' < "$t.raw" > "$t"
+    tr -d '\r' < "$t.raw" > "$t" || exit 1
     rm -f "$t.raw"
     [ -s "$t" ] || { echo "Пустая стратегия" >&2; exit 1; }
     if ! err=$(validate_conf "$t" 2>&1); then echo "Стратегия отклонена: $err" >&2; exit 1; fi
+    if [ "$1" != strategy-save-b64 ]; then
+      # Missing assignments would silently inherit parts of the active preset.
+      for key in $STRATEGY_KEYS; do
+        grep -q "^$key=" "$t" || { echo "$(M 'Не задан параметр' 'Missing parameter') $key" >&2; exit 1; }
+      done
+    fi
     if ! err=$(conf_trusted_paths_ok "$t" 2>&1); then
       echo "Стратегия отклонена: $(M 'Путь вне модуля в параметрах nfqws2:' 'Path outside the module in nfqws2 arguments:') $err" >&2
       exit 1
@@ -142,6 +160,16 @@ case "$1" in
     if ! err=$(validate_conf_file "$test_conf" 2>&1); then
       echo "Стратегия отклонена: $err" >&2
       exit 1
+    fi
+    if [ "$1" != strategy-save-b64 ]; then
+      # Lint the same merged settings as set-strategy. Keep lint's traps local.
+      ( cmd_lint "$test_conf" ) || exit 1
+      [ "$1" = strategy-lint-b64 ] && exit 0
+      # Publish the entire file without replacing a concurrent creator.
+      chmod 0644 "$t" || exit 1
+      ln "$t" "$dst" || exit 1
+      echo OK
+      exit 0
     fi
     rm -f "$test_conf"
     case "$n" in
@@ -457,7 +485,7 @@ case "$1" in
     log_msg "user action: $ua" >/dev/null; echo OK ;;
   *)
     echo "Команды: status json-status is-running check dry-run start stop restart reload doctor get-conf save-conf-b64 reset-conf conf-modified" >&2
-    echo "         list-strategies get-strategy set-strategy strategy-get-b64 strategy-save-b64 strategy-reset" >&2
+    echo "         list-strategies get-strategy set-strategy strategy-get-b64 strategy-save-b64 strategy-lint-b64 strategy-create-b64 strategy-reset" >&2
     echo "         import-add-b64 list-imports get-import-merged-b64 rename-import delete-import" >&2
     echo "         get-list save-list-b64 list-update add-domain clear-auto reset-lists set set-mode list-apps" >&2
     echo "         get-logs export-logs clear-logs xray wifi-ssid backup-create backup-list backup-restore backup-restore-b64 probe-dpi probe-stability probe-cancel net-info dpi-distance bench-strategies check-domain domain-check page-hosts lint lint-lists" >&2

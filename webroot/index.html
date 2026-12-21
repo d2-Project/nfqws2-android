@@ -653,6 +653,9 @@
 
     <div id="strat-presets-view" class="sheet-scroll" role="tabpanel" aria-labelledby="strat-tab-presets">
       <div class="row wrap gap-sm mb-sm">
+        <button type="button" class="btn sm tonal with-icon state" onclick="openStrategyBuilder()">
+          <svg aria-hidden="true" class="icon s18"><use href="#i-tune"/></svg><span data-t>Создать стратегию</span>
+        </button>
         <button class="btn sm tonal with-icon state" id="btn-rollback" hidden onclick="rollbackStrategy()">
           <svg aria-hidden="true" class="icon s18"><use href="#i-restart"/></svg><span data-t>Откатить пресет</span>
         </button>
@@ -676,6 +679,76 @@
   <div class="sheet-actions">
     <button class="btn text state" id="strategy-cancel" onclick="closeSheet()" data-t>Отмена</button>
     <button class="btn with-icon state" id="strategy-apply" onclick="applySelectedStrategy()">Применить</button>
+  </div>
+</div>
+
+<div class="sheet list-sheet" id="builder-sheet" role="dialog" aria-modal="true" aria-labelledby="builder-title">
+  <button type="button" class="sheet-drag" aria-label="Закрыть" data-ta="aria-label"><span class="handle"></span></button>
+  <div class="sheet-title" id="builder-title" data-t>Новая стратегия</div>
+  <div class="sheet-scroll" id="builder-body">
+    <div id="builder-form" class="stack">
+      <div class="tf">
+        <input type="text" id="builder-name" maxlength="48" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder=" ">
+        <label for="builder-name" data-t>Имя стратегии</label>
+      </div>
+      <div class="segmented" id="builder-tabs" role="tablist" aria-label="Профили стратегии" data-ta="aria-label">
+        <button class="seg state" id="builder-main" role="tab" aria-controls="builder-profile" onclick="builderTab(0)" data-t>Общий</button>
+        <button class="seg state" id="builder-yt" role="tab" aria-controls="builder-profile" onclick="builderTab(1)">YouTube</button>
+        <button class="seg state" id="builder-dc" role="tab" aria-controls="builder-profile" onclick="builderTab(2)">Discord</button>
+        <button class="seg state" id="builder-meta" role="tab" aria-controls="builder-profile" onclick="builderTab(3)">Insta / X</button>
+      </div>
+      <div class="stack" id="builder-profile" role="tabpanel" aria-labelledby="builder-main">
+        <label class="list-item state"><span class="li-primary" data-t>Использовать профиль</span>
+          <input type="checkbox" class="switch" id="builder-enabled">
+        </label>
+        <div class="sheet-desc" id="builder-hint"></div>
+        <div class="stack" id="builder-options">
+          <div class="tf" id="builder-domain-field">
+            <input id="builder-domains" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="512" placeholder=" ">
+            <label for="builder-domains" data-t>Домены через запятую</label>
+          </div>
+          <label class="builder-field"><span data-t>Метод TCP</span>
+            <select id="builder-method">
+              <option value="split">fake + multisplit</option>
+              <option value="disorder">fake + multidisorder</option>
+              <option value="fakedsplit">fakedsplit</option>
+              <option value="overlap">multidisorder · seqovl=2</option>
+              <option value="host">hostfakesplit · midhost=midsld</option>
+            </select>
+          </label>
+          <label class="builder-field" id="builder-pos-field"><span data-t>Позиция разреза</span>
+            <select id="builder-pos"></select>
+          </label>
+          <div class="stack" id="builder-fakes">
+            <label class="builder-field"><span data-t>TTL ложных пакетов</span>
+              <select id="builder-ttl">
+                <option value="auto" data-t>Автоматически</option>
+                <option value="3">3</option><option value="4">4</option><option value="5">5</option>
+                <option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option>
+              </select>
+            </label>
+            <div class="list">
+              <label class="list-item state"><span class="li-primary">tcp_seq −10000</span><input type="checkbox" class="switch" id="builder-seq"></label>
+              <label class="list-item state"><span class="li-primary">badsum</span><input type="checkbox" class="switch" id="builder-sum"></label>
+              <label class="list-item state"><span class="li-primary">tcp_md5</span><input type="checkbox" class="switch" id="builder-md5"></label>
+              <label class="list-item state"><span class="li-primary">tcp_ack −66000</span><input type="checkbox" class="switch" id="builder-ack"></label>
+              <label class="list-item state"><span class="li-primary" data-t>Повторить 6 раз</span><input type="checkbox" class="switch" id="builder-repeat"></label>
+            </div>
+          </div>
+          <label class="list-item state"><span class="li-primary">QUIC · UDP 443</span><input type="checkbox" class="switch" id="builder-quic"></label>
+        </div>
+      </div>
+    </div>
+    <div id="builder-review" class="stack" hidden>
+      <div id="builder-file"></div>
+      <pre id="builder-preview"></pre>
+    </div>
+  </div>
+  <div id="builder-message" role="status" aria-live="polite" hidden></div>
+  <div class="sheet-actions">
+    <button class="btn text state" id="builder-back" onclick="builderBack()" data-t>Отмена</button>
+    <button class="btn tonal state" id="builder-save" hidden onclick="saveBuiltStrategy(false)" data-t>Сохранить</button>
+    <button class="btn state" id="builder-next" onclick="reviewBuiltStrategy()" data-t>Проверить</button>
   </div>
 </div>
 
@@ -876,6 +949,7 @@
 </div>
 <script src="js/core.js"></script>
 <script src="js/status.js"></script>
+<script src="js/builder.js"></script>
 <script src="js/lists.js"></script>
 <script src="js/logs.js"></script>
 <script src="js/config.js"></script>

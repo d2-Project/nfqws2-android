@@ -263,6 +263,49 @@ assert_rc 1 "$ctl_rc" "save-conf-b64 rejects config failing dry-run"
 unset MOCK_NFQWS_DRY_RUN_FAIL
 
 # ── strategies ────────────────────────────────────────────────────────────────
+section "strategy builder"
+builder_conf='NFQWS_ARGS_QUIC=""
+NFQWS_ARGS_UDP=""
+NFQWS_ARGS_IPSET=""
+NFQWS_ARGS_CUSTOM=""
+NFQWS_BASE_ARGS="--lua-init=@$LUA_DIR/zapret-lib.lua --lua-init=@$LUA_DIR/zapret-antidpi.lua"
+NFQWS_ARGS="--filter-tcp=443 --filter-l7=tls --lua-desync=multisplit:pos=2"'
+builder_body=$(b64 "$builder_conf")
+builder_file="$USER_STRATEGIES_DIR/my-test.conf"
+builder_before=$(cksum < "$CONFFILE")
+ctl strategy-lint-b64 my-test "$builder_body"
+assert_rc 0 "$ctl_rc" "preview validates a new strategy"
+assert_no_file "$builder_file" "preview does not publish the file"
+for name in default alt13 imp:test ../bad .hidden 'two words' '-bad'; do
+  ctl strategy-create-b64 "$name" "$builder_body"
+  assert_rc 1 "$ctl_rc" "builder rejects reserved or invalid name $name"
+done
+ctl strategy-create-b64 my-test "$(b64 'X=1')"
+assert_rc 1 "$ctl_rc" "an incomplete template cannot inherit the active preset"
+ctl strategy-create-b64 my-test "$(b64 "$(printf '%s' "$builder_conf" | sed 's@\$LUA_DIR@/sdcard@g')")"
+assert_rc 1 "$ctl_rc" "builder checks trusted paths"
+ctl strategy-create-b64 my-test "$(b64 "$(printf '%s' "$builder_conf" | sed 's/multisplit:pos=2/fake/')")"
+assert_rc 1 "$ctl_rc" "builder rejects lint errors before publishing"
+assert_contains "$ctl_out" "fake без blob" "preview explains the Lua lint error"
+assert_no_file "$builder_file" "invalid input left no strategy"
+MOCK_NFQWS_DRY_RUN_FAIL=1; export MOCK_NFQWS_DRY_RUN_FAIL
+ctl strategy-create-b64 my-test "$builder_body"
+assert_rc 1 "$ctl_rc" "builder requires a successful daemon dry-run"
+unset MOCK_NFQWS_DRY_RUN_FAIL
+ctl strategy-save-b64 my-test "$builder_body"
+assert_rc 1 "$ctl_rc" "editing still requires an existing strategy"
+ctl strategy-create-b64 my-test "$builder_body"
+assert_rc 0 "$ctl_rc" "builder creates a validated user strategy"
+assert_eq "$builder_conf" "$(cat "$builder_file")" "preview matches saved bytes"
+ctl strategy-create-b64 my-test "$(b64 "$builder_conf
+LOG_LEVEL=1")"
+assert_rc 1 "$ctl_rc" "a second creation cannot overwrite the first"
+assert_eq "$builder_conf" "$(cat "$builder_file")" "name collision leaves the original intact"
+assert_eq "$builder_before" "$(cksum < "$CONFFILE")" "creating does not apply the strategy"
+ctl list-strategies
+assert_contains "$ctl_out" "$(printf 'my-test\tuser\t0')" "builder result appears as a user preset"
+rm -f "$builder_file"
+
 section "strategies"
 
 ctl list-strategies

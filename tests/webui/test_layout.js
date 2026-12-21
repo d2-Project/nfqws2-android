@@ -975,6 +975,7 @@ const VIEWPORTS = [
   }
 
   await require('./lib/material')(browser, INDEX, STUB);
+  await require('./lib/builder')(browser, INDEX, STUB);
   await browser.close();
 
   finish();
