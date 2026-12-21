@@ -1322,6 +1322,16 @@ assert_eq "0" "$(wc -c < "$LOG_DIR/nfqws2-debug.log" | tr -d ' ')" "nfqws2-debug
 assert_file "$LOG_DIR/auto.log" "auto.log stays present (truncated in place)"
 assert_eq "0" "$(wc -c < "$LOG_DIR/auto.log" | tr -d ' ')" "auto.log truncated to 0 bytes"
 
+section "Android ports of upstream strategies"
+for s in circular2 exp6 exp7 exp8 exp9 exp10 exp11 exp12 exp13 exp14; do
+  ctl lint "$MODDIR/strategies/$s.conf"
+  assert_rc 0 "$ctl_rc" "$s passes lint"
+  assert_not_contains "$ctl_out" "warn" "$s has no unused or incompatible options"
+done
+sed 's/sni_first=/sni_frist=/' "$MODDIR/strategies/circular2.conf" > "$SANDBOX/sni-typo.conf"
+ctl lint "$SANDBOX/sni-typo.conf"
+assert_contains "$ctl_out" "sni_frist" "forwarded SNI options still reject misspellings"
+
 section "Flowseal strategies validate, preserve wssize_fixer order, and lint clean"
 for s in youtube_ws youtube_ws2 universal_v13 alt alt4 alt7 alt9 alt11 alt13 alt14 exp fake_tls_auto_alt fake_tls_auto_alt3 fake-tls-auto-alt4 circular exp1 exp2 exp3 exp4 general; do
   ctl set-strategy "$s" >/dev/null 2>&1

@@ -465,7 +465,7 @@ if [ -x "${NFQWS2_TEST_BIN:-}" ]; then
   section "CircumVolve Lua primitives & QUIC crypto (inside nfqws2)"
   out_c=$(cd "$REPO_DIR/lua" && "$NFQWS2_TEST_BIN" --user=root --intercept=0 --lua-init=@zapret-lib.lua --lua-init=@zapret-antidpi.lua \
     --lua-init=@zapret-auto.lua --lua-init=@z2k-circumvolve.lua --lua-init=@z2k-quic-crypto.lua \
-    --lua-init=@"$TESTS_DIR/lua/test_circumvolve.lua" 2>&1)
+    --lua-init=@zapret-custom.lua --lua-init=@"$TESTS_DIR/lua/test_circumvolve.lua" 2>&1)
   assert_rc 0 "$?" "nfqws2 exited 0 running tests/lua/test_circumvolve.lua"
   assert_contains "$out_c" "PASS" "tests/lua/test_circumvolve.lua passes"
   printf '%s\n' "$out_c" | grep -E '^   FAIL' || true
@@ -481,7 +481,7 @@ elif command -v luajit >/dev/null 2>&1; then
 
   section "CircumVolve Lua primitives & QUIC crypto (LuaJIT)"
   out_c=$(cd "$REPO_DIR/lua" && luajit -e "dofile('$TESTS_DIR/lua/luajit-prelude.lua')" \
-    -e "dofile('zapret-lib.lua') dofile('zapret-antidpi.lua') dofile('zapret-auto.lua') dofile('z2k-circumvolve.lua') dofile('z2k-quic-crypto.lua') dofile('$TESTS_DIR/lua/test_circumvolve.lua')" 2>&1)
+    -e "dofile('zapret-lib.lua') dofile('zapret-antidpi.lua') dofile('zapret-auto.lua') dofile('z2k-circumvolve.lua') dofile('z2k-quic-crypto.lua') dofile('zapret-custom.lua') dofile('$TESTS_DIR/lua/test_circumvolve.lua')" 2>&1)
   assert_rc 0 "$?" "luajit exited 0 running tests/lua/test_circumvolve.lua"
   assert_contains "$out_c" "PASS" "tests/lua/test_circumvolve.lua passes"
   printf '%s\n' "$out_c" | grep -E '^   FAIL|^luajit:' || true

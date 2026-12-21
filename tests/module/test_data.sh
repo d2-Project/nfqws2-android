@@ -599,11 +599,16 @@ nfqws2-keenetic v1.6.2
 tachyon 4ba78401aa069a652307b85718d9a2ef94ddb55a
 bindhosts v2.1.5
 nfqws2-keenetic-selector f4951029fbbadbb169e178268e937dae75fabc7f
-nfqws-menu-openwrt c3f622cf26b0b5cc178fe9b1f5b3114550f16dd0
+nfqws-menu-openwrt 6f51b9b9799eafa6ca2492ac8e22a7b1817b64de
 netzapret 556c2cfaf45026e0ddf53ecbd83631f1cbe01457
 dpi-detector 1f7a2c1c1555c6347fb4535a5425a9a5c463382d
 kinlay0 3b7ece9a067fed22957aad861d00b3048fc0a0f3
 UPSTREAM_REFS
+
+exp14=$(cat "$REPO_DIR/strategies/exp14.conf")
+assert_not_contains "$exp14" "--lua-desync=drop:" "EXP14 never drops a packet independently of the fragment send"
+assert_contains "$exp14" "quic_ipfrag:ipfrag:ipfrag_pos_udp=24" "EXP14 keeps the upstream fragment position"
+
 section "Android native build patches"
 native_build=$(cat "$REPO_DIR/.github/scripts/build-android-binaries.sh")
 for patch_name in 001-tls-reasm-fastpath.patch 002-applist-parentheses.patch 003-android-clang.patch; do

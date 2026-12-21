@@ -50,7 +50,9 @@ lint_config() { # <conffile>
       /^end[ \t]*$/ { fn = ""; next }
       fn != "" {
         s = $0
-        while (match(s, /(arg|fooling_options|ipid_options|reconstruct_options)\.[A-Za-z0-9_]+/)) {
+        # tls_client_hello_clone passes desync.arg to tls_client_hello_mod as options.
+        if (fn == "tls_client_hello_mod") gsub(/options\./, "arg.", s)
+        while (match(s, /(arg|fooling_options|ipid_options|ipfrag_options|reconstruct_options)\.[A-Za-z0-9_]+/)) {
           split(substr(s, RSTART, RLENGTH), pp, ".")
           print pp[2]
           s = substr(s, RSTART + RLENGTH)

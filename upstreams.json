@@ -122,10 +122,10 @@
       "branch": "main",
       "path": "strategies/nfqws2",
       "track": "commits",
-      "ref": "c3f622cf26b0b5cc178fe9b1f5b3114550f16dd0",
-      "label": "v0.3.3 (18.12)",
-      "date": "2026-12-18T09:13:15Z",
-      "use": "В general из набора Flowseal 2.0.0 разделены QUIC и Discord/STUN, для TCP/8443 добавлен отдельный профиль по IP с исключениями. Позиции разделения сохранены по оригиналу Flowseal. Четыре блоба Google совпадают с локальными. Сохранены MODE_AUTO и исключение dnsleaktest.com. Остальные добавленные домены покрыты user.list."
+      "ref": "6f51b9b9799eafa6ca2492ac8e22a7b1817b64de",
+      "label": "v0.3.4 (19.12)",
+      "date": "2026-12-19T13:55:13Z",
+      "use": "Перенесены circular2 и EXP6–EXP14 от kinlay0. В EXP16 уже используется fake-switch.lua. В circular, circular1 и EXP5 резервные блобы уже объявлены под правильными именами. Списки, порты и настройки службы оставлены в формате Android."
     },
     {
       "id": "netzapret",

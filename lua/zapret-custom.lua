@@ -136,4 +136,12 @@ function fake_disorder(ctx, desync)
 	end
 end
 
-DLOG("zapret-custom.lua loaded: tls_fake_disorder, fake_disorder")
+-- A separate drop step cannot tell whether rawsend delivered every fragment.
+-- Leave the queued datagram intact on errors, including partial sends.
+function quic_ipfrag(_, desync)
+	if not desync.outgoing or not desync.dis.udp or desync.l7payload ~= "quic_initial" then return end
+	local ok, sent = pcall(rawsend_dissect_ipfrag, deepcopy(desync.dis), desync_opts(desync))
+	if ok and sent then return VERDICT_DROP end
+end
+
+DLOG("zapret-custom.lua loaded: tls_fake_disorder, fake_disorder, quic_ipfrag")

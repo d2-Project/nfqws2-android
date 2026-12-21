@@ -371,5 +371,20 @@ do
 	end
 end
 
+section("QUIC fragment send failure")
+do
+	local saved = rawsend_dissect_ipfrag
+	local d = {arg={ipfrag="",ipfrag_pos_udp="24"}, outgoing=true, dis={udp={},payload="original"}, l7payload="quic_initial"}
+	rawsend_dissect_ipfrag = function(packet) packet.payload = "modified"; return false end
+	check(quic_ipfrag(nil, d) == nil and d.dis.payload == "original", "failed fragments preserve the queued datagram")
+	rawsend_dissect_ipfrag = function() error("send failed") end
+	check(quic_ipfrag(nil, d) == nil, "raw send errors fall through")
+	rawsend_dissect_ipfrag = function(_, opts) return opts.ipfrag.ipfrag_pos_udp == "24" end
+	check(quic_ipfrag(nil, d) == VERDICT_DROP, "successful fragments replace one original")
+	d.outgoing = false
+	check(quic_ipfrag(nil, d) == nil, "incoming QUIC passes unchanged")
+	rawsend_dissect_ipfrag = saved
+end
+
 io.write("\n", failed == 0 and "PASS" or "FAIL", "  ", total - failed, " of ", total, " checks passed\n")
 os.exit(failed == 0 and 0 or 1)
