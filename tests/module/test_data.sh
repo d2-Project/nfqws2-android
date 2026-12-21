@@ -591,7 +591,7 @@ while read -r proj ref; do
 done <<'UPSTREAM_REFS'
 zapret2 b2be05b5b98474181af719c6b1bffb2fabe987ae
 ext 4bdf1a7cf2424acf3125984243264697078355bd
-nfqws-menu 079f48df29baac092063b76045b733db5a97df0e
+nfqws-menu e2a284c26f1734cd181bd6daaaa7d57f1f66d972
 flowseal 25e5ea9d7ac0938bbfbce8e13537cb15f14d227e
 zapret2-next 0b36eeb564cf99418dd9d3f673e89c91ca225369
 zapret-manager f1552c1131f9896304591b2cbfc4db9dd7ea2b16
@@ -608,6 +608,15 @@ UPSTREAM_REFS
 exp14=$(cat "$REPO_DIR/strategies/exp14.conf")
 assert_not_contains "$exp14" "--lua-desync=drop:" "EXP14 never drops a packet independently of the fragment send"
 assert_contains "$exp14" "quic_ipfrag:ipfrag:ipfrag_pos_udp=24" "EXP14 keeps the upstream fragment position"
+
+section "Android strategy ports"
+rtk=$(cat "$REPO_DIR/strategies/rtk_mmsk.conf")
+assert_contains "$rtk" "--hostlist-exclude-domains=redirector.googlevideo.com" "the RTK media rule leaves redirector to the next profile"
+assert_contains "$rtk" '--blob=ACTIVE_DISCORD:@$BLOBS_DIR/quic_initial_steamcommunity_com.bin' "RTK reuses the byte-identical Discord payload"
+rck=$(cat "$REPO_DIR/strategies/rck_111.conf")
+assert_contains "$rck" '--hostlist=$LISTS_DIR/google.list' "RCK uses the module YouTube list"
+assert_not_contains "$rck" "1024-65535" "RCK does not intercept every high port on Android"
+assert_not_contains "$rck" "nfqws-ui.lua" "RCK does not require the router UI"
 
 section "Android native build patches"
 native_build=$(cat "$REPO_DIR/.github/scripts/build-android-binaries.sh")
