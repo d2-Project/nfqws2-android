@@ -742,8 +742,19 @@ assert_no_file "$PIDFILE" "the built-in IPsec VPN of Android (apps routed into i
 rm -rf "$NFQWS_SYSNET/ipsec1"; unset NFQWS_IPRULE
 svc home_check >/dev/null 2>&1
 assert_file "$PIDFILE" "and its going away resumes the bypass"
+# A background VPN resume can publish the PID before releasing service.lock.
+# Switching fixtures then leaves the old netwatch running without MOCK_OPERATOR.
+# Wait for that transition, and disable helper revival before changing the mocks.
+_vpn_wait=0
+while [ -d "$STATE_DIR/home.lock" ] || [ -d "$STATE_DIR/service.lock" ]; do
+  [ "$_vpn_wait" -lt 160 ] || break
+  sleep 0.25
+  _vpn_wait=$((_vpn_wait + 1))
+done
+printf 'VPN_PAUSE=0\n' >> "$CONFFILE"
 svc stop >/dev/null 2>&1
-conf_reset
+assert_rc 0 "$svc_rc" "VPN teardown completes before the mobile fixture starts"
+assert_no_file "$PIDFILE" "no VPN daemon carries over into the mobile test"
 unset NFQWS_SYSNET
 
 # ── network scenarios: loss and return of the connection ────────────────────
@@ -764,7 +775,7 @@ for _p in "$WD_PIDFILE" "$WN_PIDFILE" "$WL_PIDFILE" "$SK_PIDFILE"; do
   if [ -f "$_p" ]; then kill "$(cat "$_p" 2>/dev/null)" 2>/dev/null; rm -f "$_p"; fi
 done
 rm -f "$STATE_DIR/smart_net" "$STATE_DIR/smart_net_last" "$CONFDIR/smart/nets.tsv"
-svc stop >/dev/null 2>&1
+conf_reset
 printf 'WATCHDOG=1\n' >> "$CONFFILE"
 svc start >/dev/null 2>&1
 wait_for_file "$WN_PIDFILE" 8
