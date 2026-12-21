@@ -52,6 +52,10 @@ pre.appear > * { animation: none; }
 #bench-select-list { flex: 1 1 auto; min-height: 96px; }
 #strat-presets-view, #strat-catalogs-view { display: flex; flex-direction: column; }
 #strategy-list .list-item { min-height: 56px; }
+#strategy-check { margin-top: 16px; }
+#strategy-check .row { justify-content: space-between; }
+#strategy-check .subhead { margin: 0; }
+#strategy-check .li-trail { margin-left: auto; font-variant-numeric: tabular-nums; }
 #builder-body { margin: -6px; padding: 6px; }
 #builder-tabs .seg { padding: 0 4px; font-size: var(--ts-label-medium); }
 #builder-sheet .sheet-actions .btn { padding-inline: 12px; }

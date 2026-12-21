@@ -146,11 +146,63 @@ async function applySelectedStrategy(){
   closeSheet();
   await applyStrategy(val);
 }
+const STRATEGY_SITES = [
+  ['YouTube', 'www.youtube.com'], ['Discord', 'discord.com'],
+  ['Instagram', 'www.instagram.com'], ['X', 'x.com']
+];
+let strategyCheck = null, strategyEpoch = 0;
+function cancelStrategyCheck(){
+  strategyEpoch++;
+  if(strategyCheck){
+    clearTimeout(strategyCheck.timer);
+    strategyCheck.controller.abort();
+    strategyCheck = null;
+  }
+  $('strategy-check').hidden = true;
+  $('strategy-check-sites').replaceChildren();
+}
+function checkStrategySites(name){
+  const check = strategyCheck = {name, controller:new AbortController(), pending:STRATEGY_SITES.length};
+  const box = $('strategy-check-sites');
+  $('strategy-check').hidden = false;
+  $('strategy-check-cancel').textContent = t('Отмена');
+  box.innerHTML = STRATEGY_SITES.map(([label]) =>
+    '<div class="list-item"><span class="li-primary">' + label + '</span>' +
+    '<span class="li-trail status info">' + esc(t('Проверяем…')) + '</span></div>').join('');
+  const rows = [...box.querySelectorAll('.li-trail')];
+  function finish(){
+    clearTimeout(check.timer);
+    check.controller.abort();
+    $('strategy-check-cancel').textContent = t('Закрыть');
+  }
+  check.timer = setTimeout(() => {
+    if(check !== strategyCheck) return;
+    for(const row of rows){
+      if(row.classList.contains('info')){
+        row.className = 'li-trail status warn';
+        row.textContent = t('Таймаут за 6 с');
+      }
+    }
+    finish();
+  }, 6000);
+  STRATEGY_SITES.forEach(async ([,host], i) => {
+    const start = performance.now();
+    const r = await probeFetch(host + '/favicon.ico', check.controller.signal);
+    if(check !== strategyCheck || check.controller.signal.aborted) return;
+    const ms = Math.round(r.ok ? r.ms : performance.now() - start);
+    rows[i].className = 'li-trail status ' + (r.ok ? 'ok' : 'bad');
+    rows[i].textContent = r.ok ? t('Ответ за {0} мс', ms) : t('Ошибка за {0} мс', ms);
+    if(--check.pending === 0) finish();
+  });
+}
 async function applyStrategy(val){
+  cancelStrategyCheck();
+  const epoch = strategyEpoch;
   if(S.running){
     svcBusy = 'restart';
     renderHeroActions();
     const r = await withBusy(['set-strategy', val, 'restart'], 30000);
+    if(epoch !== strategyEpoch) return;
     svcBusy = '';
     if(r.code){
       toast(errText(r, 'Не удалось применить стратегию'));
@@ -161,9 +213,14 @@ async function applyStrategy(val){
     currentStrategy = val;
     renderStrategyRow();
     toast(t('Служба перезапущена'));
-    await stat();
+    // The cached status may predate a failed refresh or an automatic rollback.
+    const updated = await stat();
+    if(epoch === strategyEpoch && updated?.running && updated.strategy === val && !document.hidden){
+      checkStrategySites(val);
+    }
   } else {
     const r = await withBusy(['set-strategy', val]);
+    if(epoch !== strategyEpoch) return;
     if(r.code){ toast(errText(r, 'Не удалось применить стратегию')); return; }
     currentStrategy = val;
     renderStrategyRow();
@@ -526,6 +583,7 @@ function renderStatus(force){
     renderHeroActions(); renderParams({}, force); return;
   }
   const paused = !j.running && !!j.paused;
+  if(strategyCheck && (!j.running || (j.strategy && j.strategy !== strategyCheck.name))) cancelStrategyCheck();
   if(j.strategy) currentStrategy = j.strategy;
   if(typeof renderStrategyRow === 'function') renderStrategyRow();
   $('hero-status').className = 'hero' + (j.running ? ' running' : (paused ? ' paused' : ''));
@@ -599,6 +657,7 @@ async function stat(quiet, force){
     S = j;
     renderStatus();
     if(currentPage === 'lists'){ renderMode(); renderListFiles(); }
+    return j;
   })();
   statPending = p;
   try { return await p; } finally { if(statPending === p) statPending = null; }
@@ -612,6 +671,7 @@ setInterval(() => {
   stat(true);
 }, 5000);
 document.addEventListener('visibilitychange', () => {
+  if(document.hidden && strategyCheck) cancelStrategyCheck();
   if(!document.hidden && uptAnchor && !uptTimer) uptTick();
   if(document.visibilityState === 'visible' && POLL_PAGES[currentPage]) stat(true);
 });
@@ -632,6 +692,7 @@ async function editLimit(key, title, jk){
   if(n !== cur) setp(key, n);
 }
 async function act(a){
+  cancelStrategyCheck();
   svcBusy = a;
   if(a === 'stop') stopUptTimer();
   renderHeroActions();

@@ -175,6 +175,9 @@ async function reviewBuiltStrategy(){
   const draft = builder.draft = {name, data:b64(text)};
   builderView(true);
   $('builder-file').textContent = name + '.conf';
+  $('builder-apply-hint').textContent = S.running ?
+    t('При применении служба перезапустится. WebView проверит YouTube, Discord, Instagram и X.') :
+    t('Стратегия начнёт работать при следующем запуске службы.');
   $('builder-preview').textContent = text;
   builderMessage(t('Проверяем конфигурацию…'));
   const r = await ctlx(['strategy-lint-b64', name, draft.data], 20000);

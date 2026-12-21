@@ -216,6 +216,7 @@ function createMockDOM() {
     S: {},
     currentStrategy: 'default',
     pendingStrategy: 'default',
+    strategyCheck: null,
     strategies: [{ name: 'default', kind: 'builtin' }],
     renderHeroActions: () => {},
     renderParams: () => {},

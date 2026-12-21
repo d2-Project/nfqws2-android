@@ -3,7 +3,7 @@
 const {sect, truthy, eq} = require('./assert');
 
 module.exports = async function testBuilder(browser, index, stub){
-  sect('strategy builder');
+  sect('strategy builder and post-apply checks');
   const ctx = await browser.newContext({
     viewport:{width:360,height:800}, isMobile:true, hasTouch:true, reducedMotion:'reduce'
   });
@@ -119,6 +119,89 @@ module.exports = async function testBuilder(browser, index, stub){
     });
     truthy(checks.stale, 'back discards pending lint results');
     truthy(checks.scoped && checks.overlap, 'all methods support domain-only mode without corrupting real segments');
+    const flow = await page.evaluate(async () => {
+      const requests = [];
+      const realCtl = ctlx, realRead = ctl, realFetch = probeFetch, realTimer = window.setTimeout;
+      let fail = false, report;
+      const commands = [];
+      ctlx = async a => { commands.push(a[0]); return {code:fail ? 1 : 0,out:'',err:''}; };
+      ctl = async (a, ...args) => a[0] === 'json-status' ?
+        (report ?? JSON.stringify({...S, strategy:currentStrategy})) : realRead(a, ...args);
+      probeFetch = (url,signal) => new Promise(resolve => requests.push({url,signal,resolve}));
+      try {
+        S.running = false;
+        await applyStrategy('offline');
+        S.running = true;
+        fail = true;
+        await applyStrategy('failed');
+        const quiet = !requests.length;
+        fail = false;
+        report = '';
+        await applyStrategy('unconfirmed');
+        report = JSON.stringify({...S, strategy:'rollback'});
+        await applyStrategy('rolled-back');
+        const confirmedOnly = !requests.length && $('strategy-check').hidden;
+        requests.length = 0;
+        report = undefined;
+        openStrategyBuilder();
+        await reviewBuiltStrategy();
+        await saveBuiltStrategy(true);
+        const first = requests.slice();
+        const started = commands.slice(-4).join(',') === 'strategy-lint-b64,strategy-create-b64,list-strategies,set-strategy';
+        await applyStrategy('newer');
+        const next = requests.slice(4);
+        for(const r of first) r.resolve({ok:true,ms:1234});
+        for(const [i,r] of next.entries()) r.resolve({ok:i !== 1,ms:34});
+        await Promise.resolve();
+        const result = $('strategy-check-sites').textContent;
+        const outcomes = document.querySelectorAll('#strategy-check-sites .ok').length === 3 &&
+          document.querySelectorAll('#strategy-check-sites .bad').length === 1;
+        await applyStrategy('cancelled');
+        $('strategy-check-cancel').click();
+        const cancelled = requests.slice(8);
+        for(const r of cancelled) r.resolve({ok:true,ms:77});
+        await Promise.resolve();
+        const stopped = cancelled.length === 4 && cancelled.every(r => r.signal.aborted) &&
+          $('strategy-check').hidden && !$('strategy-check-sites').textContent;
+        let timeout;
+        window.setTimeout = (fn, ms, ...args) => {
+          if(ms !== 6000) return realTimer(fn, ms, ...args);
+          timeout = fn;
+          return 0;
+        };
+        await applyStrategy('slow');
+        const slow = requests.slice(12);
+        slow[0].resolve({ok:true,ms:17});
+        await Promise.resolve();
+        timeout();
+        for(const r of slow) r.resolve({ok:true,ms:888});
+        await Promise.resolve();
+        const timedOut = document.querySelectorAll('#strategy-check-sites .warn').length === 3 &&
+          $('strategy-check-sites').textContent.includes('17') && !$('strategy-check-sites').textContent.includes('888') &&
+          slow.every(r => r.signal.aborted);
+        await applyStrategy('before-stop');
+        const active = requests.slice(16);
+        S.running = false;
+        renderStatus();
+        const cleared = active.length === 4 && active.every(r => r.signal.aborted) &&
+          !strategyCheck && $('strategy-check').hidden && !$('strategy-check-sites').textContent;
+        return {quiet, confirmedOnly, started, first:first.length, next:next.length, outcomes, timedOut, cleared,
+          cancelled:stopped,
+          fresh:first.every(r => r.signal.aborted) && !result.includes('1234') && result.includes('34') &&
+            ['YouTube','Discord','Instagram','X'].every(s => result.includes(s))};
+      } finally {
+        ctlx = realCtl; ctl = realRead; probeFetch = realFetch;
+        window.setTimeout = realTimer;
+        cancelStrategyCheck();
+      }
+    });
+    truthy(flow.quiet,'no external checks for stopped service or failed apply');
+    truthy(flow.confirmedOnly,'no external checks when status is missing or reports a rollback');
+    truthy(flow.started && flow.first === 4 && flow.next === 4,'save and apply launches exactly four asynchronous checks');
+    truthy(flow.fresh && flow.outcomes,'superseded probes cannot overwrite the latest responses and errors');
+    truthy(flow.cancelled,'cancel aborts all requests and ignores late results');
+    truthy(flow.timedOut,'timeout preserves completed replies and ignores late arrivals');
+    truthy(flow.cleared,'a stopped service aborts and clears all pending checks');
     eq('',errors.join('\n'),'no builder page errors');
   } finally {
     await ctx.close();
