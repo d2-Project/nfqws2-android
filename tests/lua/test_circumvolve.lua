@@ -386,5 +386,35 @@ do
 	rawsend_dissect_ipfrag = saved
 end
 
+section("z2k service keys and voice fallback")
+do
+	local d = { arg = { key = "gv_tcp" }, track = {} }
+	check(z2k_nohost_key(d) == "nohost", "hostless voice packets share a key")
+	check(z2k_service_hostkey(d) == nil, "Google Video waits for a hostname")
+	d.track = { hostname = "192.0.2.1", hostname_is_ip = true }
+	check(z2k_nohost_key(d) == "nohost" and z2k_service_hostkey(d) == nil, "IP literals do not fragment service state")
+	d.track = { hostname = "A.Example.COM." }
+	local old = dissect_nld
+	dissect_nld = function(h, n) if h == "a.example.com" and n == 2 then return "example.com" end end
+	check(z2k_service_hostkey(d) == "example.com" and d.track.hostname == "A.Example.COM.", "host normalization leaves tracked names intact")
+	dissect_nld = old
+
+	local first, read, burst, send = replay_first, blob, rawsend_payload_segmented, rawsend_dissect
+	d = {arg={blob="voice",repeats="6"}, outgoing=true, dis={udp={}}, l7payload="stun"}
+	local calls = 0
+	replay_first = function() return true end
+	blob = function() return "sample" end
+	rawsend_payload_segmented = function() return false end
+	rawsend_dissect = function() calls = calls + 1; return false end
+	check(z2k_voice_fake(nil, d) == nil and calls == 0, "failed burst preserves the queued original")
+	rawsend_payload_segmented = function(_, _, _, opts) return opts.rawsend.repeats == 6 end
+	check(z2k_voice_fake(nil, d) == nil and calls == 1, "failed original resend falls through")
+	rawsend_dissect = function(_, opts) calls = calls + 1; return opts.repeats == 1 end
+	check(z2k_voice_fake(nil, d) == VERDICT_DROP and calls == 2, "consume the queued copy only after both sends succeed")
+	d.outgoing = false
+	check(z2k_voice_fake(nil, d) == nil and calls == 2, "incoming voice packets pass unchanged")
+	replay_first, blob, rawsend_payload_segmented, rawsend_dissect = first, read, burst, send
+end
+
 io.write("\n", failed == 0 and "PASS" or "FAIL", "  ", total - failed, " of ", total, " checks passed\n")
 os.exit(failed == 0 and 0 or 1)

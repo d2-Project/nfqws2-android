@@ -1323,7 +1323,7 @@ assert_file "$LOG_DIR/auto.log" "auto.log stays present (truncated in place)"
 assert_eq "0" "$(wc -c < "$LOG_DIR/auto.log" | tr -d ' ')" "auto.log truncated to 0 bytes"
 
 section "Android ports of upstream strategies"
-for s in circular2 exp6 exp7 exp8 exp9 exp10 exp11 exp12 exp13 exp14 rtk_mmsk rck_111; do
+for s in circular2 exp6 exp7 exp8 exp9 exp10 exp11 exp12 exp13 exp14 rtk_mmsk rck_111 z2k; do
   ctl lint "$MODDIR/strategies/$s.conf"
   assert_rc 0 "$ctl_rc" "$s passes lint"
   assert_not_contains "$ctl_out" "warn" "$s has no unused or incompatible options"

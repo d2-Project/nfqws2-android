@@ -31,6 +31,44 @@ end
 if type(DLOG) ~= "function" then DLOG = function() end end
 if type(DLOG_ERR) ~= "function" then DLOG_ERR = function() end end
 
+-- Native hostkey generator for hostname-less flows (Discord/STUN UDP have no
+-- SNI). Plug into bol-van's circular() via arg `hostkey=z2k_nohost_key`
+-- (automate_host_record extension point, см. zapret-auto.lua). Replaces the
+-- archived z2k-autocircular allow_nohost behavior natively: instead of the
+-- stock standard_hostkey host_ip fallback (which buckets state PER dest-IP →
+-- Discord voice state fragments across DC IPs, cold-start on every new IP),
+-- this returns a constant "nohost" so all hostname-less flows in the profile
+-- share one rotation bucket autostate[key]["nohost"]. Real hostnames (if any
+-- ever appear) are honored unchanged. Contract matches
+-- tests/test_z2k_circular_allow_nohost.lua cases I1-I6.
+function z2k_nohost_key(desync)
+    local t = desync and desync.track
+    local h = t and t.hostname
+    if h and #h > 0 and not (t and t.hostname_is_ip) then
+        return h
+    end
+    return "nohost"
+end
+
+-- Share subdomains using native nld=2; preserve packet hostname, IP literals,
+-- address-family splitting and hostless fallback semantics of the native core.
+function z2k_service_hostkey(desync)
+    -- gv_tcp selects its service bucket only after SNI is known. A SYN or a
+    -- nameless ServerHello must not create an unrelated IP bucket (including
+    -- through persistence's pre-circular lookup). Other pools retain IP keys
+    -- for protocols/flows that can legitimately stay nameless, e.g. ECH.
+    local t = desync.track
+    if not t or not t.hostname or t.hostname == "" or t.hostname_is_ip then
+        if desync.arg.key == "gv_tcp" then return nil end
+        return standard_hostkey(desync)
+    end
+    return standard_hostkey({
+        track = { hostname = t.hostname:lower():gsub("%.$", "") },
+        arg = { nld = 2, family_split = desync.arg.family_split },
+        dis = desync.dis,
+    })
+end
+
 local function z2k_num(v, fallback)
     local n = tonumber(v)
     if n == nil then return fallback end
@@ -475,6 +513,25 @@ local function z2k_rawsend_ctx(desync, repeats)
     }
 end
 
+-- luacheck: globals z2k_voice_fake
+-- zapret1 udp_orig_send(..., bForceSend): only consume the queued packet
+-- after both the fake burst and one copy of the original have been sent.
+function z2k_voice_fake(_, desync)
+    if not desync.outgoing or not desync.dis.udp or
+       (desync.l7payload ~= "stun" and desync.l7payload ~= "discord_ip_discovery") or
+       not replay_first(desync) then return end
+
+    local ok, payload = pcall(blob, desync, desync.arg.blob)
+    if not ok or type(payload) ~= "string" or #payload == 0 then return end
+    local sent
+    ok, sent = pcall(rawsend_payload_segmented, desync, payload, nil, {
+        rawsend = z2k_rawsend_ctx(desync, tonumber(desync.arg.repeats))
+    })
+    if not ok or not sent then return end
+    ok, sent = pcall(rawsend_dissect, desync.dis, z2k_rawsend_ctx(desync, 1))
+    if ok and sent then return VERDICT_DROP end
+end
+
 local function z2k_timing_state(desync)
     if not desync or not desync.track then
         return nil, nil
@@ -736,4 +793,3 @@ function z2k_quic_morph_v2(ctx, desync)
 end
 
 -- ---------------------------------------------------------------------------
-

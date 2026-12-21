@@ -603,6 +603,7 @@ nfqws-menu-openwrt 6f51b9b9799eafa6ca2492ac8e22a7b1817b64de
 netzapret 556c2cfaf45026e0ddf53ecbd83631f1cbe01457
 dpi-detector 1f7a2c1c1555c6347fb4535a5425a9a5c463382d
 kinlay0 3b7ece9a067fed22957aad861d00b3048fc0a0f3
+z2k 34724711a4148d6f47e576e0fea130e4f5ddf1e3
 UPSTREAM_REFS
 
 exp14=$(cat "$REPO_DIR/strategies/exp14.conf")
@@ -617,6 +618,12 @@ rck=$(cat "$REPO_DIR/strategies/rck_111.conf")
 assert_contains "$rck" '--hostlist=$LISTS_DIR/google.list' "RCK uses the module YouTube list"
 assert_not_contains "$rck" "1024-65535" "RCK does not intercept every high port on Android"
 assert_not_contains "$rck" "nfqws-ui.lua" "RCK does not require the router UI"
+z2k=$(cat "$REPO_DIR/strategies/z2k.conf")
+assert_contains "$z2k" "key=gv_tcp:nld=2:hostkey=z2k_service_hostkey" "z2k separates Google Video state"
+assert_contains "$z2k" "hostkey=z2k_nohost_key" "z2k groups hostless Discord traffic"
+assert_not_contains "$z2k" "--lua-desync=drop:" "no unconditional drop after a failed raw send"
+assert_not_contains "$z2k" ":out_range=" "QUIC packet windows use native filter options"
+assert_not_contains "$z2k" ":altorder=" "z2k uses the native alternative ordering function"
 
 section "Android native build patches"
 native_build=$(cat "$REPO_DIR/.github/scripts/build-android-binaries.sh")
