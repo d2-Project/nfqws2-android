@@ -229,7 +229,7 @@ const missingCssFromJs = [...staticJsClasses].filter(c => !cssClasses.has(c)).so
 eq('', missingCssFromJs.join(','), `every static JS class is defined in CSS (${staticJsClasses.size} checked)`);
 
 sect('tabular-nums on dynamic counters');
-for (const sel of ['slider-num', 'li-value', 'li-trail', 'hstat-value', 'pill', 'esb-count', 't-label-large', 't-label-medium']) {
+for (const sel of ['slider-num', 'li-value', 'li-trail', 'li-secondary', 'helper', 'hstat-value', 'pill', 'esb-count', 't-label-large', 't-label-medium']) {
   const escSel = sel.replace(/-/g, '\\-');
   const ruleRe = new RegExp(`\\.${escSel}[^{]*\\{[^}]*font-variant-numeric:\\s*tabular-nums`, 's');
   truthy(ruleRe.test(styleBlock), `.${sel} declares font-variant-numeric: tabular-nums`);
@@ -323,8 +323,8 @@ truthy(script.includes('const jsArg ='), 'jsArg exists for the handlers that nee
 sect('container animation');
 truthy(/\.list-item\s*\{[^}]*transition:[^}]*border-radius\s+0\.2s\s+ease/s.test(styleBlock),
   'list-item has border-radius 0.2s ease transition');
-truthy(/\.list-item:active\s*\{[^}]*border-radius:\s*20px/s.test(styleBlock),
-  'list-item:active morphs to 20px border-radius');
+truthy(/\.list-item:active\s*\{[^}]*border-radius:\s*(?:20px|var\(--shape-large-increased\))/s.test(styleBlock),
+  'list-item:active morphs to 20px (--shape-large-increased) border-radius');
 truthy(/html\[data-containers="true"\]\s+\.list-item\s*\{[^}]*transition:[^}]*border-radius\s+0\.2s\s+ease/s.test(styleBlock),
   'container list-item has border-radius 0.2s ease transition');
 
@@ -332,8 +332,22 @@ truthy(/html\[data-containers="true"\]\s+\.list-item\s*\{[^}]*transition:[^}]*bo
 sect('animations toggle and M3 sheet typography');
 truthy(/html\[data-animations="false"\]\s*\{[^}]*--dur-short:\s*0ms\s*!important/s.test(styleBlock),
   'data-animations="false" zeros motion duration tokens');
-truthy(/html\[data-animations="false"\]\s*\*:not\(\.spinner\)[^}]*transition-duration:\s*0\.001ms\s*!important/s.test(styleBlock),
+truthy(/html\[data-animations="false"\]\s*\*[^}]*transition-duration:\s*0\.001ms\s*!important/s.test(styleBlock),
   'data-animations="false" zeroes transition durations');
+truthy(/--emphasized-accelerate:\s*cubic-bezier\(\.3,\s*0,\s*\.8,\s*\.15\)/.test(styleBlock),
+  'emphasized-accelerate uses positive y2 (0.15) per M3 spec');
+truthy(!/<button(?![^>]*\btype=)/i.test(html), 'every static <button> declares an explicit type');
+truthy(/id="editor-search-input"[^>]*aria-label=/.test(html), 'editor search input has an accessible name');
+const allSwitchInputs = html.match(/<input[^>]*class="[^"]*\bswitch\b[^"]*"[^>]*>/g) || [];
+truthy(allSwitchInputs.length > 0 && allSwitchInputs.every(s => /role="switch"/.test(s)),
+  `all ${allSwitchInputs.length} static .switch inputs declare role="switch"`);
+truthy(/@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?--dur-short:\s*0ms\s*!important/.test(styleBlock),
+  'prefers-reduced-motion zeros motion duration tokens');
+truthy(/@media\s*\(forced-colors:\s*active\)/.test(styleBlock), 'forced-colors media query is present');
+truthy(/--shape-large-increased:\s*20px/.test(styleBlock), 'M3E --shape-large-increased token is defined');
+truthy(/--ts-body-large:\s*1rem/.test(styleBlock) && /--ts-body-small:\s*0\.75rem/.test(styleBlock),
+  'type scale uses rem units anchored to 16px root');
+truthy(!/\.stealth-mode-card\b/.test(styleBlock), 'duplicate .stealth-* card styles are removed');
 truthy(/\.sheet-title\s*\{[^}]*font-weight:\s*var\(--w-regular\)/s.test(styleBlock),
   'sheet-title uses regular weight conforming to M3 guidelines');
 const settingsJs = fs.readFileSync(path.join(REPO, 'webroot', 'js', 'settings.js'), 'utf8');

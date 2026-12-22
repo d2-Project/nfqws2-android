@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#1c1b1f">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#fef7ff">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141218">
 <title>nfqws2</title>
 <link rel="icon" type="image/svg+xml" href="icon.svg?v=1.9.6">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=1.9.6">
@@ -14,16 +15,16 @@
 <meta name="apple-mobile-web-app-title" content="nfqws2">
 <!-- KSU includes load async; insets and colors have local fallbacks in internal/ -->
 <link rel="stylesheet" href="/internal/insets.css" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="/internal/colors.css" media="print" onload="this.media='all'">
+<link id="ksu-colors" rel="stylesheet" href="/internal/colors.css" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/app.css">
 <!-- applyTheme() writes the generated palette here -->
 <style id="theme-vars"></style>
 </head>
 <body>
-<!-- Inline Material Symbols sprite; filled glyphs, path data from google/material-design-icons -->
+<a class="skip-link" href="#content" data-t>Перейти к содержимому</a>
+<!-- Inline Material Symbols sprite; outlined & filled active glyphs, path data from google/material-design-icons -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
-<symbol id="i-menu" viewBox="0 -960 960 960"><path d="M120-240v-80h720v80H120Zm0-200v-80h720v80H120Zm0-200v-80h720v80H120Z"/></symbol>
 <symbol id="i-auto" viewBox="0 -960 960 960"><path d="m744-648-40-88-88-40 88-40 40-88 40 88 88 40-88 40-40 88Zm0 504-40-88-88-40 88-40 40-88 40 88 88 40-88 40-40 88ZM360-264l-80-176-176-80 176-80 80-176 80 176 176 80-176 80-80 176Z"/></symbol>
 <symbol id="i-close" viewBox="0 -960 960 960"><path d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z"/></symbol>
 <symbol id="i-check" viewBox="0 -960 960 960"><path d="M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z"/></symbol>
@@ -71,26 +72,27 @@
 <symbol id="i-home" viewBox="0 -960 960 960"><path d="M240-200h120v-240h240v240h120v-360L480-740 240-560v360Zm-80 80v-480l320-240 320 240v480H520v-240h-80v240H160Zm320-350Z"/></symbol>
 <symbol id="i-motion" viewBox="0 -960 960 960"><path d="M160-160v-480h480v480H160Zm80-80h320v-320H240v320Zm160-240v-80h320v320h-80v-240H400Zm160-160v-80h320v320h-80v-240H560Z"/></symbol>
 <symbol id="i-dedup" viewBox="0 -960 960 960"><path d="M600-240v-80h160v80H600Zm0-320v-80h280v80H600Zm0 160v-80h240v80H600ZM120-640H80v-80h160v-60h160v60h160v80h-40v360q0 33-23.5 56.5T440-200H200q-33 0-56.5-23.5T120-280v-360Zm80 0v360h240v-360H200Zm0 0v360-360Z"/></symbol>
+<symbol id="i-work" viewBox="0 -960 960 960"><path d="M160-120q-33 0-56.5-23.5T80-200v-440q0-33 23.5-56.5T160-720h160v-80q0-33 23.5-56.5T400-880h160q33 0 56.5 23.5T640-800v80h160q33 0 56.5 23.5T880-640v440q0 33-23.5 56.5T800-120H160Zm0-80h640v-440H160v440Zm240-520h160v-80H400v80ZM160-200v-440 440Z"/></symbol>
 <symbol id="i-n2" viewBox="0 -960 960 960"><path d="M73 -622L73 -345L182 -345L182 -510L333 -345L465 -345L465 -622L356 -622L356 -458L205 -622ZM615 -622L615 -621L605 -620L596 -618L582 -612L567 -603L554 -592L543 -579L535 -564L530 -550L527 -534L638 -534L637 -535L643 -542L651 -550L659 -554L664 -555L669 -556L669 -557L763 -557L763 -555L769 -555L776 -553L781 -551L785 -548L787 -544L788 -539L789 -534L787 -529L784 -523L780 -519L775 -516L767 -514L756 -512L629 -503L613 -501L600 -498L587 -494L576 -490L565 -483L553 -473L542 -460L533 -446L526 -431L522 -413L521 -412L521 -345L896 -345L896 -412L630 -412L630 -414L629 -415L631 -423L637 -431L644 -437L655 -440L670 -443L705 -445L756 -450L802 -454L822 -456L837 -459L851 -463L862 -468L874 -475L880 -480L887 -487L892 -494L897 -503L896 -502L896 -568L889 -584L884 -591L878 -597L867 -606L854 -613L840 -618L830 -620L820 -621L819 -622L615 -622Z"/></symbol>
 </defs></svg>
 
 <!-- Top app bar -->
 <header class="app-bar" id="app-bar">
-  <button class="icon-btn state tone-on" id="back-btn" aria-label="Назад" data-ta="aria-label" hidden onclick="goBack()">
+  <button type="button" class="icon-btn state tone-on" id="back-btn" aria-label="Назад" data-ta="aria-label" hidden onclick="goBack()">
     <svg aria-hidden="true" class="icon"><use href="#i-back"/></svg>
   </button>
   <h1 class="title truncate" id="app-title" tabindex="-1" data-t>Состояние</h1>
   <div class="bar-actions" id="bar-actions"></div>
-  <button class="icon-btn state" id="settings-btn" aria-label="Настройки" data-ta="aria-label,title" title="Настройки">
+  <button type="button" class="icon-btn state" id="settings-btn" aria-label="Настройки" data-ta="aria-label,title" title="Настройки">
     <svg aria-hidden="true" class="icon"><use href="#i-settings"/></svg>
   </button>
 </header>
 
 <div class="progress-top" id="progress-top" hidden><div class="progress-linear" role="progressbar"
-     aria-label="Выполняется запрос к службе" data-ta="aria-label" aria-busy="true"><div class="bar"></div></div></div>
+     aria-label="Выполняется запрос к службе" data-ta="aria-label"><div class="bar"></div></div></div>
 
 <!-- Pull to refresh status screen -->
-<div class="ptr" id="ptr" aria-hidden="true"><svg class="icon s24"><use href="#i-refresh"/></svg></div>
+<div class="ptr" id="ptr" aria-hidden="true"><svg aria-hidden="true" class="icon s24"><use href="#i-refresh"/></svg></div>
 <div class="scroller" id="scroller">
 <main class="content" id="content">
   <!-- Status -->
@@ -114,14 +116,14 @@
           <div class="hstat"><span class="hstat-label" data-t>Потери</span><span class="hstat-value" id="qdrop-num">—</span></div>
         </div>
         <div class="hero-actions">
-          <button class="btn height-m state" id="bt" onclick="toggle()">
+          <button type="button" class="btn height-m state" id="bt" onclick="toggle()">
             <span data-t>Запустить</span>
           </button>
-          <button class="icon-btn hero-restart state" id="bt-pause" onclick="pauseHome()" hidden
+          <button type="button" class="icon-btn hero-restart state" id="bt-pause" onclick="pauseHome()" hidden
                   aria-label="Вернуть паузу в домашнем Wi‑Fi" title="Вернуть паузу в домашнем Wi‑Fi" data-ta="aria-label,title">
             <svg aria-hidden="true" class="icon"><use href="#i-pause"/></svg>
           </button>
-          <button class="icon-btn hero-restart state" id="bt-restart" onclick="restartSvc()" hidden
+          <button type="button" class="icon-btn hero-restart state" id="bt-restart" onclick="restartSvc()" hidden
                   aria-label="Перезапустить службу" title="Перезапустить службу" data-ta="aria-label,title">
             <svg aria-hidden="true" class="icon"><use href="#i-restart"/></svg>
           </button>
@@ -132,7 +134,7 @@
 
       <h2 class="subhead" data-t>Стратегия обхода</h2>
       <div class="list">
-        <div class="list-item two-line clickable state" role="button" tabindex="0" aria-haspopup="dialog"
+        <button type="button" class="list-item two-line clickable state" aria-haspopup="dialog"
              onclick="openStrategySheet()">
           <span class="li-icon"><svg aria-hidden="true" class="icon s24"><use href="#i-globe"/></svg></span>
           <span class="li-text">
@@ -140,7 +142,7 @@
             <span class="li-secondary" id="strategy-group"></span>
           </span>
           <span class="li-trail"><svg aria-hidden="true" class="icon s24"><use href="#i-chevron-right"/></svg></span>
-        </div>
+        </button>
       </div>
       <div id="strategy-check" class="stack" hidden>
         <div class="row">
@@ -172,7 +174,7 @@
         <svg aria-hidden="true" class="icon"><use href="#i-globe"/></svg>
         <input type="text" id="dom" placeholder="Добавить домен" aria-label="Добавить домен" data-ta="placeholder,aria-label" autocapitalize="off" autocorrect="off"
                spellcheck="false" enterkeyhint="done" onkeydown="if(event.key==='Enter')addDom()">
-        <button class="icon-btn state tone-primary" aria-label="Добавить домен" data-ta="aria-label" onclick="addDom()">
+        <button type="button" class="icon-btn state tone-primary" aria-label="Добавить домен" data-ta="aria-label" onclick="addDom()">
           <svg aria-hidden="true" class="icon s24"><use href="#i-add"/></svg>
         </button>
       </div>
@@ -182,18 +184,18 @@
       <div class="list" id="list-files"></div>
 
       <div class="list mt-md">
-        <div class="list-item clickable state danger" role="button" tabindex="0" onclick="clearAuto()">
+        <button type="button" class="list-item clickable state danger" onclick="clearAuto()">
           <span class="li-icon"><svg aria-hidden="true" class="icon s24"><use href="#i-trash"/></svg></span>
           <span class="li-text">
             <span class="li-primary" data-t>Очистить auto.list</span>
           </span>
-        </div>
-        <div class="list-item clickable state danger" role="button" tabindex="0" onclick="resetLists()">
+        </button>
+        <button type="button" class="list-item clickable state danger" onclick="resetLists()">
           <span class="li-icon"><svg aria-hidden="true" class="icon s24"><use href="#i-restart"/></svg></span>
           <span class="li-text">
             <span class="li-primary" data-t>Вернуть стандартные списки</span>
           </span>
-        </div>
+        </button>
       </div>
     </div>
   </section>
@@ -207,10 +209,10 @@
     </div>
     <div class="pcol">
       <div class="row">
-        <button class="btn tonal with-icon state" onclick="exportLogs()">
+        <button type="button" class="btn tonal with-icon state" onclick="exportLogs()">
           <svg aria-hidden="true" class="icon s18"><use href="#i-download"/></svg><span data-t>Экспорт логов</span>
         </button>
-        <button class="btn text danger state" onclick="clearLogs()"><span data-t>Очистить журналы</span></button>
+        <button type="button" class="btn text danger state" onclick="clearLogs()"><span data-t>Очистить журналы</span></button>
       </div>
       <div class="list">
         <label class="list-item clickable state">
@@ -231,20 +233,20 @@
     <div class="pcol">
       <h2 class="subhead" data-t>Действующий конфиг</h2>
       <div class="list">
-        <div class="list-item clickable state" role="button" tabindex="0" onclick="openSlideEditor('conf')">
+        <button type="button" class="list-item clickable state" onclick="openSlideEditor('conf')">
           <span class="li-icon"><svg aria-hidden="true" class="icon s24"><use href="#i-config"/></svg></span>
           <span class="li-text">
             <span class="li-primary li-mono">nfqws2.conf</span>
           </span>
           <span class="li-trail"><svg aria-hidden="true" class="icon s24"><use href="#i-chevron-right"/></svg></span>
-        </div>
-        <div class="list-item two-line clickable state danger appear-item" role="button" tabindex="0" id="conf-reset" hidden onclick="resetConf()">
+        </button>
+        <button type="button" class="list-item two-line clickable state danger appear-item" id="conf-reset" hidden onclick="resetConf()">
           <span class="li-icon"><svg aria-hidden="true" class="icon s24"><use href="#i-restart"/></svg></span>
           <span class="li-text">
             <span class="li-primary" data-t>Сбросить к исходнику</span>
             <span class="li-secondary" id="conf-reset-sub"></span>
           </span>
-        </div>
+        </button>
       </div>
     </div>
 
@@ -253,10 +255,10 @@
       <div class="group card filled">
         <input type="file" id="impFile" multiple hidden onchange="importFiles(this.files)">
         <div class="row">
-          <button class="btn tonal with-icon state" onclick="$('impFile').click()">
+          <button type="button" class="btn tonal with-icon state" onclick="$('impFile').click()">
             <svg aria-hidden="true" class="icon s18"><use href="#i-upload"/></svg><span data-t>Выбрать файлы</span>
           </button>
-          <button class="btn tonal with-icon state" onclick="importPaste()">
+          <button type="button" class="btn tonal with-icon state" onclick="importPaste()">
             <svg aria-hidden="true" class="icon s18"><use href="#i-edit"/></svg><span data-t>Вставить текст</span>
           </button>
         </div>
@@ -290,7 +292,7 @@
       </div>
 
       <div class="list">
-        <div class="list-item two-line clickable state" id="bench-select-row" role="button" tabindex="0"
+        <button type="button" class="list-item two-line clickable state" id="bench-select-row"
              aria-haspopup="dialog" aria-controls="bench-select-sheet" onclick="openBenchSelectSheet()">
           <span class="li-icon"><svg aria-hidden="true" class="icon s24"><use href="#i-tune"/></svg></span>
           <span class="li-text">
@@ -298,7 +300,7 @@
             <span class="li-secondary" id="bench-select-summary" data-t>Все доступные</span>
           </span>
           <span class="li-trail"><svg aria-hidden="true" class="icon s24"><use href="#i-chevron-right"/></svg></span>
-        </div>
+        </button>
         <label class="list-item two-line clickable state" id="bench-fast-row">
           <span class="li-icon"><svg aria-hidden="true" class="icon s24"><use href="#i-test"/></svg></span>
           <span class="li-text">
@@ -315,10 +317,10 @@
 
       <div class="group" id="bench-sec-all">
         <div class="row">
-          <button class="btn height-m with-icon state" id="bench-btn" onclick="runBench()">
+          <button type="button" class="btn height-m with-icon state" id="bench-btn" onclick="runBench()">
             <svg aria-hidden="true" class="icon s18"><use href="#i-play"/></svg><span data-t>Запустить тестирование</span>
           </button>
-          <button class="btn tonal with-icon state" id="bench-copy-btn" onclick="copyBenchReport()" aria-label="Копировать отчёт" data-ta="aria-label">
+          <button type="button" class="btn tonal with-icon state" id="bench-copy-btn" onclick="copyBenchReport()" aria-label="Копировать отчёт" data-ta="aria-label">
             <svg aria-hidden="true" class="icon s18"><use href="#i-copy"/></svg><span data-t>Копировать отчёт</span>
           </button>
         </div>
@@ -344,8 +346,8 @@
 
       <div class="group">
         <div class="subhead-row mt-0">
-          <span class="subhead plain" data-t>Сетевая информация</span>
-          <button class="icon-btn sm state" onclick="refreshNetInfo()" aria-label="Обновить сеть" title="Обновить сеть" data-ta="aria-label,title">
+          <h2 class="subhead plain" data-t>Сетевая информация</h2>
+          <button type="button" class="icon-btn sm state" onclick="refreshNetInfo()" aria-label="Обновить сеть" title="Обновить сеть" data-ta="aria-label,title">
             <svg aria-hidden="true" class="icon s18"><use href="#i-refresh"/></svg>
           </button>
         </div>
@@ -363,10 +365,10 @@
 
       <div class="group">
         <div class="row">
-          <button class="btn height-m with-icon state" id="tb" onclick="runTest()">
+          <button type="button" class="btn height-m with-icon state" id="tb" onclick="runTest()">
             <svg aria-hidden="true" class="icon s18"><use href="#i-play"/></svg><span data-t>Запустить проверку</span>
           </button>
-          <button class="btn tonal with-icon state" onclick="copyTestReport()" aria-label="Копировать отчёт" data-ta="aria-label">
+          <button type="button" class="btn tonal with-icon state" onclick="copyTestReport()" aria-label="Копировать отчёт" data-ta="aria-label">
             <svg aria-hidden="true" class="icon s18"><use href="#i-copy"/></svg><span data-t>Копировать отчёт</span>
           </button>
         </div>
@@ -384,7 +386,7 @@
           <input type="text" id="test-domain" placeholder="Отдельный домен (опционально)" aria-label="Отдельный домен (опционально)" data-ta="placeholder,aria-label" autocapitalize="off" autocorrect="off"
                  spellcheck="false" enterkeyhint="done" oninput="onTestDomainInput(this.value)" onkeydown="if(event.key==='Enter')runTest()"
                  aria-describedby="test-domain-status">
-          <button class="icon-btn state tone-primary" id="test-domain-clear" aria-label="Очистить" data-ta="aria-label" onclick="clearTestDomain()" hidden>
+          <button type="button" class="icon-btn state tone-primary" id="test-domain-clear" aria-label="Очистить" data-ta="aria-label" onclick="clearTestDomain()" hidden>
             <svg aria-hidden="true" class="icon s24"><use href="#i-close"/></svg>
           </button>
         </div>
@@ -470,7 +472,7 @@
       <h2 class="subhead" data-t>Домашние сети</h2>
       <div class="list" id="wifi-list"></div>
       <div class="row">
-        <button class="btn tonal with-icon state" onclick="addHomeManual()">
+        <button type="button" class="btn tonal with-icon state" onclick="addHomeManual()">
           <svg aria-hidden="true" class="icon s18"><use href="#i-add"/></svg><span data-t>Добавить сеть вручную</span>
         </button>
       </div>
@@ -502,7 +504,7 @@
       </button>
       <button type="button" class="chip filter state" data-type="work" id="pk-chip-work" aria-pressed="false" onclick="setAppTypeFilter('work')" hidden>
         <span class="chip-check"><svg class="icon s18" aria-hidden="true"><use href="#i-check"/></svg></span>
-        <span>💼 <span data-t="Рабочие">Рабочие</span></span>
+        <span class="badge-row"><svg class="icon s16" aria-hidden="true"><use href="#i-work"/></svg><span data-t="Рабочие">Рабочие</span></span>
       </button>
       <button type="button" class="chip filter state" data-type="selected" aria-pressed="false" onclick="setAppTypeFilter('selected')">
         <span class="chip-check"><svg class="icon s18" aria-hidden="true"><use href="#i-check"/></svg></span>
@@ -512,7 +514,7 @@
     <div class="helper" id="pk-count"></div>
     <div class="list" id="pk"></div>
     <div class="row">
-      <button class="btn text with-icon state" onclick="openSlideEditor('apps')">
+      <button type="button" class="btn text with-icon state" onclick="openSlideEditor('apps')">
         <svg aria-hidden="true" class="icon s18"><use href="#i-edit"/></svg><span data-t>Редактировать список вручную</span>
       </button>
     </div>
@@ -522,14 +524,14 @@
   <section class="page" data-page="diag" aria-label="Диагностика" data-ta="aria-label">
     <div class="subhead-row mt-0">
       <h2 class="subhead" data-t>X-Ray запросов</h2>
-      <button class="btn tonal sm with-icon state" id="xray-pulse-btn" onclick="xrayPulse()">
+      <button type="button" class="btn tonal sm with-icon state" id="xray-pulse-btn" onclick="xrayPulse()">
         <svg aria-hidden="true" class="icon s18"><use href="#i-medical"/></svg><span data-t>Импульс</span>
       </button>
     </div>
     <div class="helper" id="xray-state"></div>
     <div class="helper" id="xray-hint" hidden></div>
     <div class="row" id="xray-debug-row" hidden>
-      <button class="btn tonal sm with-icon state" onclick="xrayEnableDebug()">
+      <button type="button" class="btn tonal sm with-icon state" onclick="xrayEnableDebug()">
         <svg aria-hidden="true" class="icon s18"><use href="#i-config"/></svg><span data-t>Включить отладку</span>
       </button>
     </div>
@@ -547,7 +549,7 @@
     <div class="list" id="doc"></div>
     <div class="subhead-row">
       <h2 class="subhead" data-t>Аргументы запуска</h2>
-      <button class="btn text sm with-icon state" onclick="copyArgs()">
+      <button type="button" class="btn text sm with-icon state" onclick="copyArgs()">
         <svg aria-hidden="true" class="icon s18"><use href="#i-copy"/></svg><span data-t>Копировать</span>
       </button>
     </div>
@@ -559,35 +561,35 @@
 <!-- Navigation bar -->
 <nav class="nav-bar" id="nav-bar" aria-label="Разделы" data-ta="aria-label">
   <div class="nav-bar-inner">
-    <button class="nav-dest" data-page="control" aria-current="page">
+    <button type="button" class="nav-dest" data-page="control" aria-current="page">
       <span class="nav-ind state">
         <svg aria-hidden="true" class="icon nav-ic-off"><use href="#i-status"/></svg>
         <svg aria-hidden="true" class="icon nav-ic-on"><use href="#i-status-f"/></svg>
       </span>
       <span class="nav-label" data-t>Состояние</span>
     </button>
-    <button class="nav-dest" data-page="lists">
+    <button type="button" class="nav-dest" data-page="lists">
       <span class="nav-ind state">
         <svg aria-hidden="true" class="icon nav-ic-off"><use href="#i-list-o"/></svg>
         <svg aria-hidden="true" class="icon nav-ic-on"><use href="#i-list"/></svg>
       </span>
       <span class="nav-label" data-t>Списки</span>
     </button>
-    <button class="nav-dest" data-page="logs">
+    <button type="button" class="nav-dest" data-page="logs">
       <span class="nav-ind state">
         <svg aria-hidden="true" class="icon nav-ic-off"><use href="#i-logs"/></svg>
         <svg aria-hidden="true" class="icon nav-ic-on"><use href="#i-logs-f"/></svg>
       </span>
       <span class="nav-label" data-t>Журналы</span>
     </button>
-    <button class="nav-dest" data-page="config">
+    <button type="button" class="nav-dest" data-page="config">
       <span class="nav-ind state">
         <svg aria-hidden="true" class="icon nav-ic-off"><use href="#i-config"/></svg>
         <svg aria-hidden="true" class="icon nav-ic-on"><use href="#i-config-f"/></svg>
       </span>
       <span class="nav-label" data-t>Конфиг</span>
     </button>
-    <button class="nav-dest" data-page="bench">
+    <button type="button" class="nav-dest" data-page="bench">
       <span class="nav-ind state">
         <svg aria-hidden="true" class="icon nav-ic-off"><use href="#i-test-o"/></svg>
         <svg aria-hidden="true" class="icon nav-ic-on"><use href="#i-test"/></svg>
@@ -600,28 +602,28 @@
 <!-- Full-screen editor -->
 <div class="fs-dialog" id="editor-panel" role="dialog" aria-modal="true" aria-labelledby="panel-title-text">
   <div class="fs-bar">
-    <button class="icon-btn state tone-on" onclick="closeSlideEditor()" aria-label="Закрыть редактор" data-ta="aria-label">
+    <button type="button" class="icon-btn state tone-on" onclick="closeSlideEditor()" aria-label="Закрыть редактор" data-ta="aria-label">
       <svg aria-hidden="true" class="icon"><use href="#i-close"/></svg>
     </button>
     <span class="fs-title truncate" id="panel-title-text">—</span>
-    <button class="icon-btn state" id="panel-search-btn" onclick="toggleEditorSearch()"
+    <button type="button" class="icon-btn state" id="panel-search-btn" onclick="toggleEditorSearch()"
             aria-label="Поиск в файле" title="Поиск в файле" data-ta="aria-label,title">
       <svg aria-hidden="true" class="icon"><use href="#i-search"/></svg>
     </button>
-    <button class="icon-btn state" id="panel-dedup-btn" hidden onclick="dedupEditorList()"
+    <button type="button" class="icon-btn state" id="panel-dedup-btn" hidden onclick="dedupEditorList()"
             aria-label="Удалить дубликаты" title="Удалить дубликаты" data-ta="aria-label,title">
       <svg aria-hidden="true" class="icon"><use href="#i-dedup"/></svg>
     </button>
-    <button class="icon-btn state pending-btn" id="panel-pending" hidden onclick="offerListUpdate(editorCtx && editorCtx.key)"
+    <button type="button" class="icon-btn state pending-btn" id="panel-pending" hidden onclick="offerListUpdate(editorCtx && editorCtx.key)"
             aria-label="Доступна новая версия списка" title="Доступна новая версия списка" data-ta="aria-label,title">
       <svg aria-hidden="true" class="icon"><use href="#i-warn"/></svg>
     </button>
-    <button class="btn text state" id="panel-save-btn">Сохранить</button>
+    <button type="button" class="btn text state" id="panel-save-btn" data-t>Сохранить</button>
   </div>
   <div class="editor-search-bar" id="editor-search-bar" hidden>
     <div class="esb-inner">
       <span class="esb-icon"><svg aria-hidden="true" class="icon s20"><use href="#i-search"/></svg></span>
-      <input type="text" id="editor-search-input" placeholder="Поиск в файле…" autocomplete="off" autocapitalize="off" spellcheck="false" data-ta="placeholder">
+      <input type="text" id="editor-search-input" placeholder="Поиск в файле…" aria-label="Поиск в файле" autocomplete="off" autocapitalize="off" spellcheck="false" data-ta="placeholder,aria-label">
       <span class="esb-count" id="editor-search-count"></span>
       <button type="button" class="icon-btn sm state" id="editor-search-prev" onclick="editorSearchNav(-1)" aria-label="Предыдущее совпадение" title="Предыдущее совпадение" data-ta="aria-label,title">
         <svg aria-hidden="true" class="icon s20 rot180"><use href="#i-caret"/></svg>
@@ -664,10 +666,10 @@
         <button type="button" class="btn sm tonal with-icon state" onclick="openStrategyBuilder()">
           <svg aria-hidden="true" class="icon s18"><use href="#i-tune"/></svg><span data-t>Создать стратегию</span>
         </button>
-        <button class="btn sm tonal with-icon state" id="btn-rollback" hidden onclick="rollbackStrategy()">
+        <button type="button" class="btn sm tonal with-icon state" id="btn-rollback" hidden onclick="rollbackStrategy()">
           <svg aria-hidden="true" class="icon s18"><use href="#i-restart"/></svg><span data-t>Откатить пресет</span>
         </button>
-        <button class="btn sm text with-icon state" id="btn-replaced-archive" onclick="openReplacedSheet()">
+        <button type="button" class="btn sm text with-icon state" id="btn-replaced-archive" onclick="openReplacedSheet()">
           <svg aria-hidden="true" class="icon s18"><use href="#i-logs"/></svg><span data-t>Архив пресетов</span>
         </button>
       </div>
@@ -685,8 +687,8 @@
     </div>
   </div>
   <div class="sheet-actions">
-    <button class="btn text state" id="strategy-cancel" onclick="closeSheet()" data-t>Отмена</button>
-    <button class="btn with-icon state" id="strategy-apply" onclick="applySelectedStrategy()">Применить</button>
+    <button type="button" class="btn text state" id="strategy-cancel" onclick="closeSheet()" data-t>Отмена</button>
+    <button type="button" class="btn with-icon state" id="strategy-apply" onclick="applySelectedStrategy()" data-t>Применить</button>
   </div>
 </div>
 
@@ -700,14 +702,14 @@
         <label for="builder-name" data-t>Имя стратегии</label>
       </div>
       <div class="segmented" id="builder-tabs" role="tablist" aria-label="Профили стратегии" data-ta="aria-label">
-        <button class="seg state" id="builder-main" role="tab" aria-controls="builder-profile" onclick="builderTab(0)" data-t>Общий</button>
-        <button class="seg state" id="builder-yt" role="tab" aria-controls="builder-profile" onclick="builderTab(1)">YouTube</button>
-        <button class="seg state" id="builder-dc" role="tab" aria-controls="builder-profile" onclick="builderTab(2)">Discord</button>
-        <button class="seg state" id="builder-meta" role="tab" aria-controls="builder-profile" onclick="builderTab(3)">Insta / X</button>
+        <button type="button" class="seg state" id="builder-main" role="tab" aria-selected="true" aria-controls="builder-profile" onclick="builderTab(0)" data-t>Общий</button>
+        <button type="button" class="seg state" id="builder-yt" role="tab" aria-selected="false" tabindex="-1" aria-controls="builder-profile" onclick="builderTab(1)">YouTube</button>
+        <button type="button" class="seg state" id="builder-dc" role="tab" aria-selected="false" tabindex="-1" aria-controls="builder-profile" onclick="builderTab(2)">Discord</button>
+        <button type="button" class="seg state" id="builder-meta" role="tab" aria-selected="false" tabindex="-1" aria-controls="builder-profile" onclick="builderTab(3)">Insta / X</button>
       </div>
       <div class="stack" id="builder-profile" role="tabpanel" aria-labelledby="builder-main">
         <label class="list-item state"><span class="li-primary" data-t>Использовать профиль</span>
-          <input type="checkbox" class="switch" id="builder-enabled">
+          <input type="checkbox" class="switch" id="builder-enabled" role="switch" aria-label="Использовать профиль" data-ta="aria-label">
         </label>
         <div class="sheet-desc" id="builder-hint"></div>
         <div class="stack" id="builder-options">
@@ -736,14 +738,14 @@
               </select>
             </label>
             <div class="list">
-              <label class="list-item state"><span class="li-primary">tcp_seq −10000</span><input type="checkbox" class="switch" id="builder-seq"></label>
-              <label class="list-item state"><span class="li-primary">badsum</span><input type="checkbox" class="switch" id="builder-sum"></label>
-              <label class="list-item state"><span class="li-primary">tcp_md5</span><input type="checkbox" class="switch" id="builder-md5"></label>
-              <label class="list-item state"><span class="li-primary">tcp_ack −66000</span><input type="checkbox" class="switch" id="builder-ack"></label>
-              <label class="list-item state"><span class="li-primary" data-t>Повторить 6 раз</span><input type="checkbox" class="switch" id="builder-repeat"></label>
+              <label class="list-item state"><span class="li-primary">tcp_seq −10000</span><input type="checkbox" class="switch" id="builder-seq" role="switch" aria-label="tcp_seq −10000"></label>
+              <label class="list-item state"><span class="li-primary">badsum</span><input type="checkbox" class="switch" id="builder-sum" role="switch" aria-label="badsum"></label>
+              <label class="list-item state"><span class="li-primary">tcp_md5</span><input type="checkbox" class="switch" id="builder-md5" role="switch" aria-label="tcp_md5"></label>
+              <label class="list-item state"><span class="li-primary">tcp_ack −66000</span><input type="checkbox" class="switch" id="builder-ack" role="switch" aria-label="tcp_ack −66000"></label>
+              <label class="list-item state"><span class="li-primary" data-t>Повторить 6 раз</span><input type="checkbox" class="switch" id="builder-repeat" role="switch" aria-label="Повторить 6 раз" data-ta="aria-label"></label>
             </div>
           </div>
-          <label class="list-item state"><span class="li-primary">QUIC · UDP 443</span><input type="checkbox" class="switch" id="builder-quic"></label>
+          <label class="list-item state"><span class="li-primary">QUIC · UDP 443</span><input type="checkbox" class="switch" id="builder-quic" role="switch" aria-label="QUIC · UDP 443"></label>
         </div>
       </div>
     </div>
@@ -755,9 +757,9 @@
   </div>
   <div id="builder-message" role="status" aria-live="polite" hidden></div>
   <div class="sheet-actions">
-    <button class="btn text state" id="builder-back" onclick="builderBack()" data-t>Отмена</button>
-    <button class="btn tonal state" id="builder-save" hidden onclick="saveBuiltStrategy(false)" data-t>Сохранить</button>
-    <button class="btn state" id="builder-next" onclick="reviewBuiltStrategy()" data-t>Проверить</button>
+    <button type="button" class="btn text state" id="builder-back" onclick="builderBack()" data-t>Отмена</button>
+    <button type="button" class="btn tonal state" id="builder-save" hidden onclick="saveBuiltStrategy(false)" data-t>Сохранить</button>
+    <button type="button" class="btn state" id="builder-next" onclick="reviewBuiltStrategy()" data-t>Проверить</button>
   </div>
 </div>
 
@@ -799,7 +801,7 @@
   <div class="sheet-desc" data-t>Резервные копии конфигураций, сохранённые перед заменой или редактированием.</div>
   <div class="list sheet-scroll compact" id="replaced-list"></div>
   <div class="sheet-actions">
-    <button class="btn text state" onclick="closeSheet()"><span data-t>Закрыть</span></button>
+    <button type="button" class="btn text state" onclick="closeSheet()"><span data-t>Закрыть</span></button>
   </div>
 </div>
 
@@ -807,10 +809,10 @@
   <button type="button" class="sheet-drag" aria-label="Закрыть" data-ta="aria-label"><span class="handle"></span></button>
   <div class="sheet-title" id="stealth-sheet-title" data-t>Режим скрытия модуля</div>
   <div class="sheet-desc" id="stealth-sheet-desc" data-t>Защита от обнаружения рут-доступа и модулей на основе Bindhosts.</div>
-  <div class="sheet-scroll stealth-sheet-body" id="stealth-sheet-body"></div>
+  <div class="sheet-scroll stack" id="stealth-sheet-body"></div>
   <div class="sheet-actions">
-    <button class="btn tonal state" id="btn-reapply-stealth" onclick="reapplyStealth()"><span data-t>Обновить скрытие</span></button>
-    <button class="btn text state" onclick="closeSheet()"><span data-t>Закрыть</span></button>
+    <button type="button" class="btn tonal state" id="btn-reapply-stealth" onclick="reapplyStealth()"><span data-t>Обновить скрытие</span></button>
+    <button type="button" class="btn text state" onclick="closeSheet()"><span data-t>Закрыть</span></button>
   </div>
 </div>
 
@@ -819,7 +821,7 @@
   <div class="sheet-title" id="smart-sheet-title"></div>
   <div class="sheet-scroll" id="smart-sheet-body"></div>
   <div class="sheet-actions">
-    <button class="btn text state" onclick="closeSheet()"><span data-t>Закрыть</span></button>
+    <button type="button" class="btn text state" onclick="closeSheet()"><span data-t>Закрыть</span></button>
   </div>
 </div>
 
@@ -828,14 +830,14 @@
   <div class="sheet-title" id="backup-sheet-title" data-t>Восстановить из копии</div>
   <input type="file" id="backupFile" accept=".tar,application/x-tar" hidden onchange="restoreBackupFromFile(this.files[0])">
   <div class="row mb-sm">
-    <button class="btn tonal with-icon state" onclick="$('backupFile').click()">
+    <button type="button" class="btn tonal with-icon state" onclick="$('backupFile').click()">
       <svg aria-hidden="true" class="icon s18"><use href="#i-upload"/></svg><span data-t>Выбрать файл архива</span>
     </button>
   </div>
   <hr class="divider">
   <div class="list sheet-scroll" id="backup-list"></div>
   <div class="sheet-actions">
-    <button class="btn text state" onclick="closeSheet()"><span data-t>Закрыть</span></button>
+    <button type="button" class="btn text state" onclick="closeSheet()"><span data-t>Закрыть</span></button>
   </div>
 </div>
 
@@ -844,13 +846,14 @@
   <div class="sheet-title" id="whatsnew-title" data-t>Что нового</div>
   <div class="sheet-scroll whatsnew" id="whatsnew-body"></div>
   <div class="sheet-actions">
-    <button class="btn state" onclick="closeSheet()"><span data-t>Понятно</span></button>
+    <button type="button" class="btn state" onclick="closeSheet()"><span data-t>Понятно</span></button>
   </div>
 </div>
 
-<div class="sheet theme-sheet" id="monet-modal" role="dialog" aria-modal="true" aria-labelledby="theme-sheet-title">
+<div class="sheet list-sheet theme-sheet" id="monet-modal" role="dialog" aria-modal="true" aria-labelledby="theme-sheet-title">
   <button type="button" class="sheet-drag" aria-label="Закрыть" data-ta="aria-label"><span class="handle"></span></button>
   <div class="sheet-title" id="theme-sheet-title" data-t>Тема оформления</div>
+  <div class="sheet-scroll stack">
 
   <!-- Live preview -->
   <div class="theme-preview" aria-hidden="true">
@@ -914,12 +917,13 @@
                autocapitalize="characters" spellcheck="false" oninput="onHexInput(this.value)">
       </div>
       <div class="row">
-        <button class="btn tonal sm with-icon state" onclick="detectSystemMonet(true)">
+        <button type="button" class="btn tonal sm with-icon state" onclick="detectSystemMonet(true)">
           <svg aria-hidden="true" class="icon s18"><use href="#i-refresh"/></svg><span data-t>Цвет обоев</span>
         </button>
-        <button class="btn text sm state" onclick="resetTheme()"><span data-t>Сбросить</span></button>
+        <button type="button" class="btn text sm state" onclick="resetTheme()"><span data-t>Сбросить</span></button>
       </div>
     </div>
+  </div>
   </div>
 </div>
 
@@ -937,8 +941,8 @@
       <label for="d-input" id="d-label"></label>
     </div>
     <div class="d-actions">
-      <button class="btn text state" id="d-cancel" aria-label="Отмена" data-ta="aria-label" onclick="dialogResolve(false)"></button>
-      <button class="btn text state" id="d-ok" aria-label="ОК" data-ta="aria-label"></button>
+      <button type="button" class="btn text state" id="d-cancel" aria-label="Отмена" data-ta="aria-label" onclick="dialogResolve(false)"></button>
+      <button type="button" class="btn text state" id="d-ok" aria-label="ОК" data-ta="aria-label"></button>
     </div>
   </div>
 </div>
@@ -947,7 +951,7 @@
 <div id="layer"></div>
 
 <!-- Snackbar -->
-<div class="snackbar" id="prompt-container" role="status" aria-live="polite">
+<div class="snackbar" id="prompt-container" role="status" aria-live="polite" aria-atomic="true">
   <span class="snack-msg" id="prompt-msg"></span>
   <div class="snack-actions" id="snack-actions" hidden>
     <button type="button" class="btn text sm state" id="prompt-action" aria-label="Действие" data-ta="aria-label"></button>

@@ -77,7 +77,12 @@ async function loadPk(force){
   $('pk')._html = null;
   const r = force ? await ctlx(['list-apps', 'refresh'], 30000) : await ctlx(['list-apps'], 30000);
   if(r.code){
-    if(!pkgs.length) pkgs = [];
+    if(!pkgs.length){
+      setHTML('pk', '<div class="empty"><span class="empty-icon">' + icon('warn', 's24') + '</span><span>' +
+        esc(errText(r, 'Не удалось получить список приложений')) + '</span>' +
+        '<button type="button" class="btn tonal sm state" onclick="loadPk(' + (force ? 'true' : 'false') + ')">' + esc(t('Повторить')) + '</button></div>');
+      return;
+    }
     toast(errText(r, 'Не удалось получить список приложений'));
   } else {
     const raw = (r.out || '').trim();
@@ -222,7 +227,7 @@ async function drawPk(animate){
     const isWork = isAppWork(item);
     const uName = (typeof item === 'object' && item && item.userName) ? item.userName : '';
     const sysBadge = isSys ? ' · ' + esc(t('Системное')) : '';
-    const workBadge = isWork ? ' · 💼 ' + esc(uName || t('Рабочий профиль')) : '';
+    const workBadge = isWork ? ' · <span class="badge-row"><svg class="icon s16" aria-hidden="true"><use href="#i-work"/></svg>' + esc(uName || t('Рабочий профиль')) + '</span>' : '';
     const sel = isAppSelected(s, item);
     const key = appKey(item);
     let selCls = '';

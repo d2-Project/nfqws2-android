@@ -439,7 +439,7 @@ EN = {
  "Подмена": "Substitution",
  "Обнаружена подмена DNS": "DNS substitution detected",
  "DNS отвечает с ограничениями": "DNS answers with restrictions",
- "{0} серверов фильтруют по закону (НСДИ, MSK-IX) — это не перехват провайдера.": "{0} resolvers filter by law (НСДИ, MSK-IX) — that is not an ISP interception.",
+ "{0} серверов фильтруют по закону (НСДИ, MSK-IX) — это не перехват провайдера.": "{0} resolvers filter by law (NSDI, MSK-IX) — that is not an ISP interception.",
  "Недоступен": "Unreachable",
  "Ошибка DNS": "DNS error",
  "TLS RST (сброс ClientHello)": "TLS RST (ClientHello reset)",
@@ -904,6 +904,8 @@ EN = {
   "Б": "B",
   "Не удалось загрузить home_wifi.list": "Failed to load home_wifi.list",
   "Ошибка проверки": "Validation failed",
-  "Не удалось очистить журналы": "Failed to clear logs"
+  "Не удалось очистить журналы": "Failed to clear logs",
+  "Перейти к содержимому": "Skip to content",
+  "Не удалось загрузить список копий": "Failed to load backup list"
 };
 

@@ -83,14 +83,15 @@ function renderStrategyRow(){
 }
 function strategyItem(s){
   const sel = s.name === pendingStrategy;
-  return '<label class="list-item clickable state' + (sel ? ' selected' : '') + '">' +
+  return '<div class="list-item import-row' + (sel ? ' selected' : '') + '">' +
+    '<label class="import-open clickable state">' +
     '<input type="radio" class="radio" name="strategy" value="' + esc(s.name) + '"' + (sel ? ' checked' : '') + '>' +
     '<span class="li-text"><span class="li-primary truncate">' + esc(strategyName(s.name)) + '</span>' +
       (s.mod || s.kind === 'import' || s.name === currentStrategy ? '<span class="li-tags">' +
         (s.name === currentStrategy ? '<span class="pill">' + esc(t('Текущая')) + '</span>' : '') +
         (s.mod ? '<span class="pill tonal">' + esc(t('Изменена')) + '</span>' : '') +
         (s.kind === 'import' ? '<span class="pill tonal">' + esc(t('Импорт')) + '</span>' : '') + '</span>' : '') +
-    '</span>' +
+    '</span></label>' +
     '<span class="li-trail li-actions">' +
       (s.mod ? '<button type="button" class="icon-btn sm state" data-act="reset" data-s="' + esc(s.name) + '"' +
         ' aria-label="' + esc(t('Сбросить «{0}» к исходнику', strategyName(s.name))) + '" title="' + esc(t('Сбросить к исходнику')) + '">' +
@@ -98,7 +99,7 @@ function strategyItem(s){
       (s.name !== 'default' ? '<button type="button" class="icon-btn sm state" data-act="edit" data-s="' + esc(s.name) + '"' +
         ' aria-label="' + esc(t('Редактировать «{0}»', strategyName(s.name))) + '" title="' + esc(t('Редактировать')) + '">' +
         icon('edit', 's20') + '</button>' : '') +
-    '</span></label>';
+    '</span></div>';
 }
 function renderStrategyList(animate){
   const cmp = (a, b) => a.name.localeCompare(b.name, undefined, {numeric: true, sensitivity: 'base'});
@@ -282,7 +283,13 @@ async function loadCatalogCategory(cat){
   if(!box) return;
   box.innerHTML = '<div class="list-item"><span class="spinner"></span><span class="li-text"><span class="li-secondary">' + esc(t('Загрузка каталога…')) + '</span></span></div>';
   const r = await ctlx(['get-catalog', cat]);
-  if(r.code !== 0 || !r.out){
+  if(r.code !== 0){
+    box.innerHTML = '<div class="empty"><span class="empty-icon">' + icon('warn', 's24') + '</span><span>' +
+      esc(errText(r, 'Не удалось загрузить')) + '</span>' +
+      '<button type="button" class="btn tonal sm state" onclick="loadCatalogCategory(' + jsArg(cat) + ')">' + esc(t('Повторить')) + '</button></div>';
+    return;
+  }
+  if(!r.out || !r.out.trim()){
     box.innerHTML = '<div class="empty"><span class="empty-title">' + esc(t('Каталог пуст')) + '</span></div>';
     return;
   }
@@ -297,7 +304,7 @@ async function loadCatalogCategory(cat){
         '<div class="li-mono catalog-arg">' + esc(text) + '</div>' +
       '</span>' +
       '<span class="li-trail self-center">' +
-        '<button class="btn sm tonal with-icon state" onclick="applyCatalogModule(' + jsArg(cat) + ', ' + jsArg(idx) + ')">' +
+        '<button type="button" class="btn sm tonal with-icon state" onclick="applyCatalogModule(' + jsArg(cat) + ', ' + jsArg(idx) + ')">' +
           icon('check', 's16') + '<span>' + esc(t('Подменить')) + '</span>' +
         '</button>' +
       '</span>' +
@@ -326,7 +333,7 @@ async function rollbackStrategy(){
     await stat(true, true);
     await loadStrategies();
   } else {
-    toast(t('Не удалось выполнить откат'));
+    toast(errText(r, 'Не удалось выполнить откат'));
   }
 }
 
@@ -336,7 +343,13 @@ async function openReplacedSheet(){
   if(!box) return;
   box.innerHTML = '<div class="list-item"><span class="spinner"></span><span class="li-text"><span class="li-secondary">' + esc(t('Загрузка архива…')) + '</span></span></div>';
   const r = await ctlx(['list-replaced-strategies']);
-  if(r.code !== 0 || !r.out || !r.out.trim()){
+  if(r.code !== 0){
+    box.innerHTML = '<div class="empty"><span class="empty-icon">' + icon('warn', 's24') + '</span><span>' +
+      esc(errText(r, 'Не удалось загрузить')) + '</span>' +
+      '<button type="button" class="btn tonal sm state" onclick="openReplacedSheet()">' + esc(t('Повторить')) + '</button></div>';
+    return;
+  }
+  if(!r.out || !r.out.trim()){
     box.innerHTML = '<div class="empty"><span class="empty-title">' + esc(t('Архив пуст')) + '</span></div>';
     return;
   }
@@ -349,11 +362,11 @@ async function openReplacedSheet(){
     return '<div class="list-item two-line">' +
       '<span class="li-icon plain">' + icon('file', 's24') + '</span>' +
       '<span class="li-text">' +
-        '<span class="li-primary truncate">' + esc(name) + '</span>' +
-        '<span class="li-secondary">' + esc(dt) + (sz ? ' · ' + esc(sz) + ' B' : '') + '</span>' +
+        '<span class="li-primary truncate" title="' + esc(name) + '">' + esc(name) + '</span>' +
+        '<span class="li-secondary">' + esc(dt) + (sz ? ' · ' + esc(sz) + ' ' + esc(t('Б')) : '') + '</span>' +
       '</span>' +
       '<span class="li-trail">' +
-        '<button class="btn sm tonal with-icon state" onclick="restoreReplacedStrategy(' + jsArg(name) + ')">' +
+        '<button type="button" class="btn sm tonal with-icon state" onclick="restoreReplacedStrategy(' + jsArg(name) + ')">' +
           icon('restart', 's16') + '<span>' + esc(t('Восстановить')) + '</span>' +
         '</button>' +
       '</span>' +
@@ -417,27 +430,21 @@ async function openStealthSheet(){
   ];
 
   let h = '';
-  h += '<div class="stealth-mode-card">';
-  h += (mode !== 'none')
-    ? '<div class="stealth-mode-badge ok">'
-    : '<div class="stealth-mode-badge neutral">';
-  h += '  <span>' + esc(modeTitle) + '</span>';
-  h += '</div>';
-  h += '<div class="stealth-mode-desc">' + esc(modeDesc) + '</div>';
+  h += '<div class="card">';
+  h += '  <div class="row"><span class="pill ' + (mode !== 'none' ? 'ok' : 'info') + '">' + esc(modeTitle) + '</span></div>';
+  h += '  <div class="t-body-medium">' + esc(modeDesc) + '</div>';
   h += '</div>';
 
   h += '<div class="stack">';
   h += '  <h2 class="subhead">' + esc(t('Активные уровни защиты')) + '</h2>';
-  h += '  <div class="stealth-layers">';
+  h += '  <div class="list">';
   for(const l of layers){
-    h += '  <div class="stealth-layer-item">';
-    h += l.active ? '    <div class="stealth-layer-icon">' : '    <div class="stealth-layer-icon off">';
-    h += '      <svg aria-hidden="true" class="icon s20"><use href="#' + (l.active ? 'i-check' : 'i-close') + '"/></svg>';
-    h += '    </div>';
-    h += '    <div class="stealth-layer-content">';
-    h += '      <div class="stealth-layer-name">' + esc(l.name) + '</div>';
-    h += '      <div class="stealth-layer-desc">' + esc(l.desc) + '</div>';
-    h += '    </div>';
+    h += '  <div class="list-item two-line">';
+    h += '    <span class="status ' + (l.active ? 'ok' : 'info') + '">' + icon(l.active ? 'check' : 'close', 's20') + '</span>';
+    h += '    <span class="li-text">';
+    h += '      <span class="li-primary">' + esc(l.name) + '</span>';
+    h += '      <span class="li-secondary">' + esc(l.desc) + '</span>';
+    h += '    </span>';
     h += '  </div>';
   }
   h += '  </div>';
@@ -445,7 +452,7 @@ async function openStealthSheet(){
 
   h += '<div class="stack">';
   h += '  <h2 class="subhead">' + esc(t('Режимы сокрытия Bindhosts')) + '</h2>';
-  h += '  <div class="stealth-mode-card stealth-ref-list">';
+  h += '  <div class="card t-body-medium">';
   h += '    <div><strong>Mode 1 (SuSFS):</strong> ' + esc(t('Максимальный уровень: защита на уровне ядра против Momo, банков и Play Integrity.')) + '</div>';
   h += '    <div><strong>Mode 10 (KernelSU):</strong> ' + esc(t('Встроенная изоляция KernelSU 22106+ без сторонних патчей ядра.')) + '</div>';
   h += '    <div><strong>Mode 2 (Denylist):</strong> ' + esc(t('Пользовательский перехватчик Denylist для Magisk/KernelSU/APatch.')) + '</div>';

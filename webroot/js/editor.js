@@ -419,11 +419,31 @@ function dedupEditorList(){
     toast(t('Дубликатов не найдено'));
     return;
   }
+  const prevText = ta.value;
   ta.value = result.join('\n');
   highlightEditor();
   updateEditorDirty();
   if(editorSearchQuery) onEditorSearchInput();
-  toast(t('Удалено дубликатов: {0}', dupes));
+  toast(t('Удалено дубликатов: {0}', dupes), {
+    label: t('Отмена'),
+    fn: () => {
+      if(editorCtx && !editorSaving){
+        ta.value = prevText;
+        highlightEditor();
+        updateEditorDirty();
+        if(editorSearchQuery) onEditorSearchInput();
+      }
+    }
+  });
+}
+
+if(typeof window !== 'undefined' && window.addEventListener){
+  window.addEventListener('beforeunload', e => {
+    if(editorCtx && !editorCtx.loading && editorCtx.original !== $('panel-editor-text').value){
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
 }
 
 function openSlideEditor(type, key){
@@ -465,6 +485,8 @@ async function openEditorWith(o){
   syncOverlayInert();
   scheduleSync();
   if(o.load){
+    const fallback = $('editor-panel').querySelector('button:not([disabled]):not([hidden])');
+    if(fallback) fallback.focus({ preventScroll: true });
     const r = await ctlx(o.load, 30000);
     if(editorCtx !== o) return;
     if(r.code){
@@ -495,6 +517,10 @@ async function openEditorWith(o){
   updateEditorDirty();
   // Do not focus a large file: the keyboard pulls all text into the input context (TransactionTooLargeException)
   if(ta.value.length < LARGE_FILE) ta.focus({ preventScroll: true });
+  else {
+    const fallback = $('editor-panel').querySelector('button:not([disabled]):not([hidden])');
+    if(fallback) fallback.focus({ preventScroll: true });
+  }
 }
 /* Clear the text before closing: animating a layer hundreds of thousands of pixels tall kills the WebView */
 const LARGE_FILE = 50000;
@@ -519,7 +545,9 @@ async function closeSlideEditor(force){
     if(!discard) return;
   }
   teardownEditor(!o || (o.original || $('panel-editor-text').value || '').length > LARGE_FILE);
-  if(editorReturnFocus && editorReturnFocus.focus) try { editorReturnFocus.focus({ preventScroll: true }); } catch(e) {}
+  if(editorReturnFocus && editorReturnFocus.isConnected && !(editorReturnFocus.closest && editorReturnFocus.closest('[inert]')) && editorReturnFocus.focus){
+    try { editorReturnFocus.focus({ preventScroll: true }); } catch(e) {}
+  }
   editorReturnFocus = null;
   editorCtx = null;
   scheduleSync();

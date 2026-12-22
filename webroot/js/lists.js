@@ -32,16 +32,16 @@ function renderListFiles(){
   const c = S.counts || {}, pend = pendingLists();
   setHTML('list-files', LIST_FILES.map(([key, file, desc, ic]) => {
     const isPend = pend.includes(key);
-    return '<div class="list-item' + (isPend ? ' two-line' : '') + ' clickable state" role="button" tabindex="0"' +
-      ' onclick="openSlideEditor(' + jsArg('list') + ', ' + jsArg(key) + ')">' +
+    return '<div class="list-item import-row' + (isPend ? ' two-line' : '') + '">' +
+      '<button type="button" class="import-open state" onclick="openSlideEditor(' + jsArg('list') + ', ' + jsArg(key) + ')">' +
       '<span class="li-icon">' + icon(ic, 's24') + '</span>' +
       '<span class="li-text"><span class="li-primary li-mono">' + file + '</span>' +
         (isPend ? '<span class="li-secondary">' + esc(t('Доступна новая версия из релиза')) + '</span>' : '') + '</span>' +
       '<span class="li-trail">' +
-        (isPend ? '<button type="button" class="icon-btn sm state pending-btn" aria-label="' + esc(t('Доступна новая версия списка')) + '"' +
-          ' onclick="event.stopPropagation(); offerListUpdate(' + jsArg(key) + ')">' + icon('warn', 's20') + '</button>' : '') +
         (c[key] != null ? '<span class="li-value">' + fmtCount(c[key]) + '</span>' : '') +
-        icon('chevron-right', 's24') + '</span>' +
+        icon('chevron-right', 's24') + '</span></button>' +
+      (isPend ? '<button type="button" class="icon-btn sm state pending-btn" aria-label="' + esc(t('Доступна новая версия списка')) + '"' +
+        ' onclick="offerListUpdate(' + jsArg(key) + ')">' + icon('warn', 's20') + '</button>' : '') +
     '</div>';
   }).join(''), false);
 }

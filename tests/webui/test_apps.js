@@ -240,7 +240,7 @@ sect('drawPk filtering');
   });
   sandbox.setAppTypeFilter('work');
   await sandbox.drawPk(false);
-  truthy(renderedHtml.includes('· 💼 Shelter'), 'work profile app displays work badge with profile name');
+  truthy(renderedHtml.includes('i-work') && renderedHtml.includes('Shelter'), 'work profile app displays Material work icon badge with profile name');
   truthy(renderedHtml.includes('data-key="10:org.telegram.messenger"'), 'work profile app outputs 10:pkg data-key');
   truthy(!renderedHtml.includes('com.whatsapp'), 'work filter excludes main profile apps');
 

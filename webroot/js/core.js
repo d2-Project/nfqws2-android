@@ -193,12 +193,18 @@ function translateStatic(){
   }));
 }
 const fmtCount = n => Number(n).toLocaleString(LANG === 'en' ? 'en-US' : 'ru-RU');
+const reducedMotion = () =>
+  (typeof isAnimationsDisabled === 'function' && isAnimationsDisabled()) ||
+  (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 /* Ripple, delegated so it survives innerHTML */
 document.addEventListener('pointerdown', e => {
-  if(typeof isAnimationsDisabled === 'function' && isAnimationsDisabled()) return;
+  if(reducedMotion()) return;
   let el = e.target.closest && e.target.closest('.state, .nav-dest');
-  if(el && el.classList.contains('nav-dest')) el = el.querySelector('.nav-ind');
+  if(el && el.classList.contains('nav-dest')){
+    const med = typeof matchMedia === 'function' && matchMedia('(min-width: 600px) and (max-width: 839px)').matches;
+    if(!med) el = el.querySelector('.nav-ind');
+  }
   if(!el || el.classList.contains('is-disabled') || el.disabled) return;
   const r = el.getBoundingClientRect();
   const size = Math.max(r.width, r.height) * 2.2;
@@ -244,12 +250,19 @@ function openMenu(anchor, items, opts){
   const menu = document.createElement('div');
   menu.className = 'menu';
   menu.setAttribute('role', 'menu');
+  const menuLabel = (opts && opts.label) || anchor.getAttribute('aria-label') || (anchor.textContent || '').trim();
+  if(menuLabel) menu.setAttribute('aria-label', menuLabel);
   for(const it of items){
     if(it === '-'){ const sep = document.createElement('div'); sep.className = 'sep'; sep.setAttribute('role', 'separator'); menu.append(sep); continue; }
     const mi = document.createElement('button');
     mi.className = 'mi state';
     mi.type = 'button';
-    mi.setAttribute('role', 'menuitem');
+    if('checked' in it){
+      mi.setAttribute('role', 'menuitemradio');
+      mi.setAttribute('aria-checked', it.checked ? 'true' : 'false');
+    } else {
+      mi.setAttribute('role', 'menuitem');
+    }
     mi.innerHTML = ('icon' in it ? '<span class="mi-icon">' + (it.icon ? icon(it.icon, 's24') :
         '<span class="mi-pad"></span>') + '</span>' : '') +
       '<span class="mi-text">' + esc(it.label) + (it.sub ? '<span class="mi-sub">' + esc(it.sub) + '</span>' : '') + '</span>';
@@ -266,11 +279,14 @@ function openMenu(anchor, items, opts){
   back.addEventListener('wheel', () => { close(); dropBack(); }, {passive: true});
   $('layer').append(back, menu);
   const r = anchor.getBoundingClientRect(), mw = menu.offsetWidth, mh = menu.offsetHeight;
+  const vw = (window.visualViewport && window.visualViewport.width) || innerWidth;
+  const vh = (window.visualViewport && window.visualViewport.height) || innerHeight;
   let top = r.bottom + 4;
-  if(top + mh > innerHeight - 8){ top = Math.max(8, r.top - mh - 4); menu.classList.add('up'); }
-  const end = r.left + r.width / 2 > innerWidth / 2;
+  if(top + mh > vh - 8){ top = Math.max(8, r.top - mh - 4); menu.classList.add('up'); }
+  const rtl = document.documentElement.dir === 'rtl';
+  const end = rtl ? (r.left + r.width / 2 < vw / 2) : (r.left + r.width / 2 > vw / 2);
   if(end) menu.classList.add('end');
-  menu.style.left = Math.max(8, Math.min(end ? r.right - mw : r.left, innerWidth - mw - 8)) + 'px';
+  menu.style.left = Math.max(8, Math.min(end ? r.right - mw : r.left, vw - mw - 8)) + 'px';
   menu.style.top = top + 'px';
   anchor.setAttribute('aria-expanded', 'true');
   void menu.offsetWidth;
@@ -278,9 +294,13 @@ function openMenu(anchor, items, opts){
   const itemsEls = () => [...menu.querySelectorAll('.mi')];
   const onKey = e => {
     if(e.key === 'Escape'){ e.stopPropagation(); e.preventDefault(); close(); anchor.focus(); return; }
-    if(e.key === 'ArrowDown' || e.key === 'ArrowUp'){
+    if(e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End'){
       e.preventDefault();
-      const els = itemsEls(), i = els.indexOf(document.activeElement);
+      const els = itemsEls();
+      if(!els.length) return;
+      if(e.key === 'Home'){ els[0].focus(); return; }
+      if(e.key === 'End'){ els[els.length - 1].focus(); return; }
+      const i = els.indexOf(document.activeElement);
       const n = e.key === 'ArrowDown' ? (i + 1) % els.length : (i - 1 + els.length) % els.length;
       els[i < 0 ? 0 : n].focus();
     }
@@ -461,7 +481,7 @@ function toast(m, action){
   const b = $('prompt-action');
   if(action){
     snackAction = action;
-    snack.inert = scroller.inert;
+    snack.inert = false;
     snackReturnFocus = document.activeElement;
     $('snack-actions').hidden = false;
     b.textContent = action.label || t('Повторить');
@@ -815,11 +835,10 @@ function slidePages(from, to, opt){
 /* Horizontal swipe with vertical pan-y priority */
 const swipe = {st: 0, dx: 0}, pageInited = new Set(['control']);
 function swipeBlocked(t){
-  if(!t || !t.closest || !t.closest('#scroller, #content, #nav-bar, #app-bar') || t.closest('.no-swipe')) return true;
+  if(!t || !t.closest || !t.closest('#scroller, #content') || t.closest('.no-swipe')) return true;
   const ed = t.closest('input, textarea, select, [contenteditable="true"]');
   if(ed && (ed === document.activeElement || ed.type === 'range')) return true;
-  for(let el = t; el && el.id !== 'scroller' && el.id !== 'content' && el.id !== 'nav-bar' && el.id !== 'app-bar'; el = el.parentElement){
-    if(el.classList && el.classList.contains('log-view')) continue;
+  for(let el = t; el && el.id !== 'scroller' && el.id !== 'content'; el = el.parentElement){
     if(el.scrollWidth > el.clientWidth + 1){
       const ox = getComputedStyle(el).overflowX;
       if(ox === 'auto' || ox === 'scroll') return true;
@@ -881,7 +900,7 @@ document.addEventListener('pointerdown', e => {
   }
   if(swipe.st || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
   if(!swipeAllowed() || swipeBlocked(e.target)) return;
-  if(e.pointerType !== 'mouse' && (e.clientX < 10 || e.clientX > innerWidth - 10)) return;
+  if(e.pointerType !== 'mouse' && (e.clientX < 24 || e.clientX > innerWidth - 24)) return;
   swipe.st = 1; swipe.id = e.pointerId; swipe.dx = 0;
   swipe.x0 = e.clientX; swipe.y0 = e.clientY;
   swipe.trail = [[e.timeStamp, e.clientX]];
@@ -903,7 +922,7 @@ document.addEventListener('pointermove', e => {
     document.querySelectorAll('.ripple').forEach(r => r.remove());
   }
   const d = dx - swipe.slop;
-  const dir = d < 0 ? 1 : -1;
+  const dir = (d < 0 ? 1 : -1) * (document.documentElement.dir === 'rtl' ? -1 : 1);
   if(dir !== swipe.peekDir) swipePeek(dir);
   swipeMove(d);
   swipe.trail.push([e.timeStamp, e.clientX]);
@@ -930,12 +949,12 @@ document.addEventListener('pointercancel', e => swipeRelease(e, true));
 
 /* Load page data once transition animation begins */
 function afterTransition(fn){
-  if(typeof isAnimationsDisabled === 'function' && isAnimationsDisabled()){ fn(); return; }
+  if(reducedMotion()){ fn(); return; }
   requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(fn, spawnOK ? 0 : 320)));
 }
 function navigate(page, slide){
   if(page === currentPage){
-    if(!PAGE_META[page].child) scroller.scrollTo({top: 0, behavior: (typeof isAnimationsDisabled === 'function' && isAnimationsDisabled()) ? 'auto' : 'smooth'});
+    if(!PAGE_META[page].child) scroller.scrollTo({top: 0, behavior: reducedMotion() ? 'auto' : 'smooth'});
     return;
   }
   if(currentPage === 'diag' && typeof xrayLiveTimer !== 'undefined' && xrayLiveTimer){
@@ -954,9 +973,14 @@ function navigate(page, slide){
   if(mode === 'forward') delete pageScroll[page];
   currentPage = page;
   if(!PAGE_META[page].child) lastTop = page;
+  const activeBefore = document.activeElement;
+  const focusInShell = activeBefore && ($('app-bar').contains(activeBefore) || $('nav-bar').contains(activeBefore) || $('scroller').contains(activeBefore));
   renderNavBar(page);
   renderAppBar(page, mode !== 'slide');
   showPage(page, mode, slide);
+  if(focusInShell && (!document.activeElement || document.activeElement === document.body || document.activeElement.offsetParent === null || (document.activeElement.closest && document.activeElement.closest('[inert]')))){
+    if($('app-title')) $('app-title').focus({ preventScroll: true });
+  }
   const target = page;
   afterTransition(() => {
     if(currentPage !== target) return;
@@ -1193,17 +1217,23 @@ function syncOverlayInert(){
   const baseInert = dlgOpen || edOpen || sheetOpen;
   scroller.inert = $('app-bar').inert = baseInert;
   $('nav-bar').inert = baseInert || document.body.classList.contains('nav-hidden');
-  snack.inert = baseInert && !!snackAction;
+  snack.inert = false;
   document.querySelectorAll('.sheet').forEach(el => {
     el.inert = el.id !== openSheetId || dlgOpen || edOpen;
   });
   if(edEl) edEl.inert = !edOpen || dlgOpen;
 }
 function openSheet(id){
-  if(openSheetId && openSheetId !== id) closeSheet();
+  let returnTo = document.activeElement;
+  if(openSheetId && openSheetId !== id){
+    const prevEl = $(openSheetId);
+    const prevBack = sheetReturnFocus;
+    if(prevEl && prevEl.contains(returnTo)) returnTo = prevBack;
+    closeSheet();
+  }
   openSheetId = id;
   const el = $(id);
-  sheetReturnFocus = document.activeElement;
+  sheetReturnFocus = returnTo;
   el.classList.add('open');
   $('sheet-scrim').classList.add('show');
   syncOverlayInert();
@@ -1223,7 +1253,7 @@ function closeSheet(){
   sheetReturnFocus = null;
   openSheetId = null;
   syncOverlayInert();
-  if(back && back.focus) back.focus({ preventScroll: true });
+  if(back && back.isConnected && !(back.closest && back.closest('[inert]')) && back.focus) back.focus({ preventScroll: true });
   scheduleSync();
 }
 function openMonetModal(){ drawThemeUI(); openSheet('monet-modal'); }
