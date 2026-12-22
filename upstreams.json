@@ -1,6 +1,6 @@
 {
   "about": "Что взято из чужих проектов и до какой версии. Обновляется при каждом переносе изменений; читает трекер обновлений и тесты целостности.",
-  "updated": "2026-12-21",
+  "updated": "2026-12-22",
   "module": "nfqws2-android v3.4.0",
   "projects": [
     {
@@ -133,10 +133,10 @@
       "repo": "RixyPow/netzapret",
       "branch": "master",
       "track": "commits",
-      "ref": "556c2cfaf45026e0ddf53ecbd83631f1cbe01457",
-      "label": "v1.13.1 (21.12)",
-      "date": "2026-12-21T09:04:24Z",
-      "use": "Пять новых подсетей Roblox уже покрыты ipset.list, два адреса Fortnite входят в awsglobalaccelerator.com и amazonaws.com. Ограничитель RST в video.lua относится к отсутствующему в модуле nz_first2."
+      "ref": "1a3ebb86adb3f042ca3d5a83d6a18d7c9c8111d8",
+      "label": "v1.13.2 (21.12)",
+      "date": "2026-12-21T23:15:21Z",
+      "use": "Пять подсетей Roblox покрыты ipset.list, адреса Fortnite входят в awsglobalaccelerator.com и amazonaws.com. В v1.13.1–v1.13.2 (1a3ebb86a) — пул портов sing-box, координация ручного/фонового замеров, автоснятие пинов hosts (hosts не используется в модуле) и проверка updates.discord.com (уже покрыто discord.com в lists/user.list). Ограничитель RST в video.lua относится к отсутствующему в модуле nz_first2."
     },
     {
       "id": "dpi-detector",
