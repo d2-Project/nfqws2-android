@@ -90,7 +90,17 @@ function renderXray(){
   }
   if(dbgRow) dbgRow.hidden = !showDbg;
   const btn = $('xray-pulse-btn');
-  if(btn) btn.disabled = xrayPulsing;
+  if(btn){
+    btn.disabled = xrayPulsing;
+    btn.setAttribute('aria-busy', xrayPulsing ? 'true' : 'false');
+    if(xrayPulsing && !btn.dataset.origHtml){
+      btn.dataset.origHtml = btn.innerHTML || '';
+      btn.innerHTML = '<span class="spinner xs"></span><span>' + esc(t('Проверяем…')) + '</span>';
+    } else if(!xrayPulsing && btn.dataset.origHtml !== undefined){
+      btn.innerHTML = btn.dataset.origHtml;
+      delete btn.dataset.origHtml;
+    }
+  }
   const list = $('xray-list');
   if(!list) return;
   let html = '';

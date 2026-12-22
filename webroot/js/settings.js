@@ -175,14 +175,14 @@ function renderWifi(){
   setHTML('wifi-suggest', on && currentSsid && !homeList.includes(currentSsid)
     ? '<div class="suggest">' + icon('wifi', 's24') +
         '<span class="grow">' + esc(t('Сейчас телефон подключён к «{0}». Добавить эту сеть в домашние?', currentSsid)) + '</span>' +
-        '<button class="btn tonal sm state" onclick="addHome(' + jsArg(currentSsid) + ')">' + esc(t('Добавить')) + '</button></div>'
+        '<button type="button" class="btn tonal sm state" onclick="addHome(' + jsArg(currentSsid) + ')">' + esc(t('Добавить')) + '</button></div>'
     : '', true);
   setHTML('wifi-list', homeList.length ? homeList.map(s =>
     '<div class="list-item">' +
       '<span class="li-icon plain">' + icon('wifi', 's24') + '</span>' +
       '<span class="li-text"><span class="li-primary truncate">' + esc(s) + '</span>' +
         (s === currentSsid ? '<span class="li-secondary">' + esc(t('Подключено сейчас')) + '</span>' : '') + '</span>' +
-      '<button class="icon-btn sm state" aria-label="' + esc(t('Убрать сеть {0}', s)) + '" onclick="removeHome(' + jsArg(s) + ')">' +
+      '<button type="button" class="icon-btn sm state" aria-label="' + esc(t('Убрать сеть {0}', s)) + '" onclick="removeHome(' + jsArg(s) + ')">' +
         icon('trash', 's20') + '</button>' +
     '</div>').join('')
     : '<div class="empty"><span class="empty-icon">' + icon('home', 's24') + '</span><span>' +
@@ -209,7 +209,10 @@ async function addHome(ssid){
 }
 async function removeHome(ssid){
   if(await saveHomeList(homeList.filter(s => s !== ssid))){
-    toast(t('«{0}» убрана из домашних сетей', ssid));
+    toast(t('«{0}» убрана из домашних сетей', ssid), {
+      label: t('Отмена'),
+      fn: () => { if(!homeList.includes(ssid)) addHome(ssid); }
+    });
     await stat(true);
     renderWifi();
   }
@@ -258,15 +261,21 @@ async function openBackupSheet(){
     esc(t('Поиск копий…')) + '</span></span></div>', false);
   openSheet('backup-sheet');
   const r = await ctlx(['backup-list']);
-  const rows = (r.code ? '' : r.out).split('\n').filter(Boolean).map(l => l.split('\t'));
+  if(r.code){
+    setHTML('backup-list', '<div class="empty"><span class="empty-icon">' + icon('warn', 's24') + '</span><span>' +
+      esc(errText(r, 'Не удалось загрузить список копий')) + '</span>' +
+      '<button type="button" class="btn tonal sm state" onclick="openBackupSheet()">' + esc(t('Повторить')) + '</button></div>');
+    return;
+  }
+  const rows = (r.out || '').split('\n').filter(Boolean).map(l => l.split('\t'));
   setHTML('backup-list', rows.length ? rows.map(([name, size]) => {
     const m = name.match(/(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/);
     const when = m ? m[3] + '.' + m[2] + '.' + m[1] + ' ' + m[4] + ':' + m[5] : name;
-    return '<div class="list-item two-line clickable state" role="button" tabindex="0" onclick="restoreBackup(' + jsArg(name) + ')">' +
+    return '<button type="button" class="list-item two-line clickable state" onclick="restoreBackup(' + jsArg(name) + ')">' +
       '<span class="li-icon">' + icon('upload', 's24') + '</span>' +
       '<span class="li-text"><span class="li-primary">' + esc(when) + '</span>' +
-        '<span class="li-secondary li-mono truncate">' + esc(name) + ' · ' + Math.max(1, Math.round((+size || 0) / 1024)) + ' KB</span></span>' +
-    '</div>';
+        '<span class="li-secondary li-mono truncate" title="' + esc(name) + '">' + esc(name) + ' · ' + Math.max(1, Math.round((+size || 0) / 1024)) + ' ' + esc(t('КБ')) + '</span></span>' +
+    '</button>';
   }).join('') : '<div class="empty"><span class="empty-icon">' + icon('download', 's24') + '</span><span>' +
     esc(t('В памяти устройства нет копий nfqws2-backup-*.tar. Выберите файл вручную.')) + '</span></div>');
 }
@@ -664,6 +673,7 @@ function updateBenchButtons(running){
     if(row){
       row.classList.toggle('is-disabled', !!running);
       row.setAttribute('aria-disabled', running ? 'true' : 'false');
+      if(id === 'bench-select-row') row.disabled = !!running;
     }
   });
   const ft = $('bench-fast-toggle');
@@ -686,6 +696,7 @@ function updateBenchButtonsStopping(){
     if(row){
       row.classList.add('is-disabled');
       row.setAttribute('aria-disabled', 'true');
+      if(id === 'bench-select-row') row.disabled = true;
     }
   });
   const ft = $('bench-fast-toggle');
@@ -731,11 +742,11 @@ function renderBenchRow(idx, name, ok, total, avg_ms, top_fail, isRunning, yt_ok
   let svcBadges = '';
   if(total > 0 && (yt_ok !== undefined || dc_ok !== undefined)){
     const ytPill = yt_ok > 0
-      ? '<span class="pill compact ok">YT ✓</span>'
-      : '<span class="pill compact tonal">YT ✗</span>';
+      ? '<span class="pill compact ok">YT ' + icon('check', 's16') + '</span>'
+      : '<span class="pill compact tonal">YT ' + icon('close', 's16') + '</span>';
     const dcPill = dc_ok > 0
-      ? '<span class="pill compact ok">DC ✓</span>'
-      : '<span class="pill compact tonal">DC ✗</span>';
+      ? '<span class="pill compact ok">DC ' + icon('check', 's16') + '</span>'
+      : '<span class="pill compact tonal">DC ' + icon('close', 's16') + '</span>';
     svcBadges = ' <span class="badge-row">' + ytPill + dcPill + '</span>';
   }
   let regrBadge = '';
@@ -747,7 +758,7 @@ function renderBenchRow(idx, name, ok, total, avg_ms, top_fail, isRunning, yt_ok
   return '<div class="list-item two-line" id="benchrow' + idx + '">' +
     '<span class="status ' + stClass + '">' + icon(icName, 's16') + '</span>' +
     '<span class="li-text">' +
-      '<span class="li-primary truncate">' + esc(stratTitle) + ' <span class="muted li-mono">(' + esc(name) + ')</span>' + svcBadges + regrBadge + '</span>' +
+      '<span class="li-primary" title="' + esc(stratTitle + ' (' + name + ')') + '"><span class="truncate">' + esc(stratTitle) + ' <span class="muted li-mono">(' + esc(name) + ')</span></span>' + svcBadges + regrBadge + '</span>' +
       '<span class="li-secondary">' + esc(sub) + '</span>' +
     '</span>' +
     '<span class="li-trail ' + (isAllOk || isPartOk ? 'li-value' : 't-label-medium bad') + '">' + esc(pct) + '</span>' +
@@ -775,7 +786,7 @@ function renderBenchBest(name, ok, total, avg_ms, best_yt, best_dc){
   if(best_yt && best_yt !== '-' && best_yt !== name){
     const ytTitle = typeof strategyName === 'function' ? strategyName(best_yt) : best_yt;
     const isYtCurrent = cur === best_yt;
-    extraButtons += '<button class="btn with-icon state ' + (isYtCurrent ? 'tonal' : '') + '" onclick="applyBenchStrategy(' + jsArg(best_yt) + ')"' + (isYtCurrent ? ' disabled' : '') + '>' +
+    extraButtons += '<button type="button" class="btn with-icon state ' + (isYtCurrent ? 'tonal' : '') + '" onclick="applyBenchStrategy(' + jsArg(best_yt) + ')"' + (isYtCurrent ? ' disabled' : '') + '>' +
       icon(isYtCurrent ? 'check' : 'tune', 's18') +
       '<span>' + (isYtCurrent ? esc(t('YouTube: «{0}» активна', ytTitle)) : esc(t('YouTube Focus: «{0}»', ytTitle))) + '</span>' +
     '</button>';
@@ -783,7 +794,7 @@ function renderBenchBest(name, ok, total, avg_ms, best_yt, best_dc){
   if(best_dc && best_dc !== '-' && best_dc !== name && best_dc !== best_yt){
     const dcTitle = typeof strategyName === 'function' ? strategyName(best_dc) : best_dc;
     const isDcCurrent = cur === best_dc;
-    extraButtons += '<button class="btn with-icon state ' + (isDcCurrent ? 'tonal' : '') + '" onclick="applyBenchStrategy(' + jsArg(best_dc) + ')"' + (isDcCurrent ? ' disabled' : '') + '>' +
+    extraButtons += '<button type="button" class="btn with-icon state ' + (isDcCurrent ? 'tonal' : '') + '" onclick="applyBenchStrategy(' + jsArg(best_dc) + ')"' + (isDcCurrent ? ' disabled' : '') + '>' +
       icon(isDcCurrent ? 'check' : 'tune', 's18') +
       '<span>' + (isDcCurrent ? esc(t('Discord: «{0}» активна', dcTitle)) : esc(t('Discord Focus: «{0}»', dcTitle))) + '</span>' +
     '</button>';
@@ -797,7 +808,7 @@ function renderBenchBest(name, ok, total, avg_ms, best_yt, best_dc){
     esc(descText) +
   '</div>' +
   '<div class="row wrap gap-sm mt-md">' +
-    '<button class="btn with-icon state ' + (isCurrent ? 'tonal' : '') + '" onclick="applyBenchStrategy(' + jsArg(name) + ')"' + (isCurrent ? ' disabled' : '') + '>' +
+    '<button type="button" class="btn with-icon state ' + (isCurrent ? 'tonal' : '') + '" onclick="applyBenchStrategy(' + jsArg(name) + ')"' + (isCurrent ? ' disabled' : '') + '>' +
       icon(isCurrent ? 'check' : 'tune', 's18') +
       '<span>' + (isCurrent ? esc(t('Стратегия «{0}» уже действует', stratTitle)) : esc(t('Применить «{0}»', stratTitle))) + '</span>' +
     '</button>' +

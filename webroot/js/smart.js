@@ -106,6 +106,8 @@ async function smartLoad(){
   // Refresh status every 20s while page is visible
   if(currentPage === 'smart' && document.visibilityState === 'visible'){
     smartTimer = setTimeout(() => {
+      const ae = document.activeElement;
+      if(ae && ae.id === 'smart-bench-domain') return;
       if(currentPage === 'smart' && document.visibilityState === 'visible') smartLoad();
     }, 20000);
   }
@@ -120,7 +122,11 @@ const smartNetLabel = n => n.id === 'mobile' || /^mobile-/.test(n.id) ? t('Мо�
 function renderSmart(){
   const m = SMS;
   renderSmartSwitch();
-  if(!m){ setHTML('smart-body', banner('danger', 'error', t('Не удалось прочитать состояние умного режима')), false); return; }
+  if(!m){
+    setHTML('smart-body', banner('danger', 'error', t('Не удалось прочитать состояние умного режима')) +
+      '<div class="row mt-sm"><button type="button" class="btn tonal sm state" onclick="smartLoad()">' + esc(t('Повторить')) + '</button></div>', false);
+    return;
+  }
   const nets = m.nets || [];
   const cur = nets.find(n => n.id === (smartView || m.view)) || nets.find(n => n.current == 1);
   const parts = [];
@@ -155,7 +161,7 @@ function renderSmart(){
         '<input type="text" id="smart-bench-domain" placeholder="' + esc(t('Свой домен (опционально)')) + '" aria-label="' + esc(t('Свой домен (опционально)')) + '" data-ta="placeholder,aria-label" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" value="' + esc(smartBenchDomain || '') + '" oninput="smartBenchDomain = this.value.trim()" onkeydown="if(event.key===\'Enter\')toggleSmartBench()" />' +
       '</div>' +
       '<div class="row mt-sm">' +
-        '<button class="btn with-icon state' + (smartBenchRunning ? ' tonal' : '') + '" id="smart-bench-btn"' + (smartBenchStopping ? ' disabled' : '') + ' onclick="toggleSmartBench()">' +
+        '<button type="button" class="btn with-icon state' + (smartBenchRunning ? ' tonal' : '') + '" id="smart-bench-btn"' + (smartBenchStopping ? ' disabled' : '') + ' onclick="toggleSmartBench()">' +
           icon(smartBenchRunning ? 'pause' : 'play', 's18') +
           '<span>' + esc(smartBenchRunning ? t('Остановить') : t('Тестировать')) + '</span>' +
         '</button>' +
@@ -185,8 +191,8 @@ function renderSmart(){
     parts.push('<h2 class="subhead">' + esc(t('Что работает в этой сети')) + '</h2>');
     activeGroups.forEach(([, grpTitle, slots]) => {
       slots.filter(sl => (top[sl] || []).length).forEach(sl => {
-        parts.push('<div class="list">' +
-          '<div class="sheet-group" role="presentation">' + esc(t(SMART_SLOT_TITLE[sl] || grpTitle)) + '</div>' +
+        parts.push('<div class="sheet-group" role="presentation">' + esc(t(SMART_SLOT_TITLE[sl] || grpTitle)) + '</div>' +
+          '<div class="list">' +
           top[sl].slice().sort((a, b) => b.sites - a.sites || b.ok - a.ok).slice(0, 5).map(v =>
             settingsRow({icon: v.err > v.ok ? 'warn' : 'check', title: v.name || ('#' + v.n),
               sub: t('Сайтов: {0} · удачных {1} · с ошибками {2}', v.sites, v.ok, v.err)})).join('') +
@@ -224,11 +230,11 @@ function renderSmart(){
         '<span class="li-icon plain">' + icon(/^mobile/.test(n.id) ? 'globe' : 'wifi', 's24') + '</span>' +
         '<span class="li-text"><span class="li-primary truncate">' + esc(smartNetLabel(n)) + '</span></span>' +
         '<span class="li-trail li-value">' + esc(plural(n.sites, t('сайт'), t('сайта'), t('сайтов')) + (n.current == 1 ? ' · ' + t('сейчас') : '')) + '</span>' +
-        '<button class="icon-btn sm state" aria-label="' + esc(t('Забыть выученное в {0}', smartNetLabel(n))) + '" onclick="smartReset(' + jsArg(n.id) + ')">' +
+        '<button type="button" class="icon-btn sm state" aria-label="' + esc(t('Забыть выученное в {0}', smartNetLabel(n))) + '" onclick="smartReset(' + jsArg(n.id) + ')">' +
           icon('trash', 's20') + '</button>' +
       '</div>').join('') + '</div>'
       : '<div class="empty"><span class="empty-icon">' + icon('wifi', 's24') + '</span><span>' + esc(t('Сетей пока нет: они появятся, когда умный режим начнёт работать.')) + '</span></div>') +
-    (nets.length ? '<div class="row"><button class="btn text with-icon state danger" onclick="smartReset(\'all\')">' + icon('trash', 's18') + '<span>' + esc(t('Забыть всё выученное')) + '</span></button></div>' : ''));
+    (nets.length ? '<div class="row"><button type="button" class="btn text with-icon state danger" onclick="smartReset(\'all\')">' + icon('trash', 's18') + '<span>' + esc(t('Забыть всё выученное')) + '</span></button></div>' : ''));
 
   setHTML('smart-body', parts.join(''), false);
 }
@@ -260,14 +266,21 @@ function smartSiteRows(list){
 async function smartSitesList(grp){
   if(!SMS || !SMS.view) return [];
   const r = await ctlx(['smart-sites', smartView || SMS.view, grp]);
-  try { return JSON.parse(r.out); } catch(e){ return []; }
+  if(r.code) throw new Error(errText(r, 'Не удалось загрузить'));
+  try { return JSON.parse(r.out); } catch(e){ throw new Error(t('Не удалось загрузить')); }
 }
 
 async function smartSites(grp){
   if(!SMS) await smartLoad();
   if(!SMS) return;
   smartSheet(t('Выученные сайты'), '<div class="list-item"><span class="spinner"></span><span class="li-text"><span class="li-secondary">' + esc(t('Загрузка…')) + '</span></span></div>');
-  const list = await smartSitesList(grp);
+  let list;
+  try { list = await smartSitesList(grp); }
+  catch(e){
+    if(openSheetId !== 'smart-sheet') return;
+    smartSheet(t('Выученные сайты'), '<div class="empty"><span class="empty-icon">' + icon('warn', 's24') + '</span><span>' + esc(e.message || t('Не удалось загрузить')) + '</span></div>');
+    return;
+  }
   if(openSheetId !== 'smart-sheet') return;
   smartSheet(t('Выученные сайты'), smartSiteRows(list));
 }
@@ -286,6 +299,7 @@ async function smartLearnToggle(on){
 
 function plural(n, one, few, many){
   n = Number(n) || 0;
+  if(typeof LANG !== 'undefined' && LANG === 'en') return n + ' ' + (n === 1 ? one : many);
   const m10 = n % 10, m100 = n % 100;
   const w = (m10 === 1 && m100 !== 11) ? one : (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) ? few : many;
   return n + ' ' + w;
@@ -366,12 +380,13 @@ function renderSmartBenchRow(it, isRunning){
   }
   const ok = it.ok || 0, total = it.total || 0, avg_ms = it.avg_ms || 0, top_fail = it.top_fail;
   const isOk = ok > 0;
-  const subText = t('Успешно: {0}/{1} · {2} мс', ok, total, avg_ms) + (top_fail && top_fail !== '-' ? ' · ' + top_fail : '');
+  const failReason = top_fail && top_fail !== '-' ? (typeof PROBE_REASON === 'object' && PROBE_REASON[top_fail] ? t(PROBE_REASON[top_fail]) : top_fail) : '';
+  const subText = t('Успешно: {0}/{1} · {2} мс', ok, total, avg_ms) + (failReason ? ' · ' + failReason : '');
   return '<div class="list-item two-line" id="smartrow' + v + '">' +
     '<span class="li-icon plain">' + icon(isOk ? 'check' : 'warn', 's20') + '</span>' +
     '<span class="li-text"><span class="li-primary truncate">' + esc(name) + '</span>' +
     '<span class="li-secondary">' + esc(subText) + '</span></span>' +
-    '<button class="btn tonal sm state" onclick="smartApplyVariant(' + jsArg(smartBenchSlot) + ', ' + jsArg(v) + ', ' + jsArg(name) + ')">' + esc(t('Применить')) + '</button>' +
+    '<button type="button" class="btn tonal sm state" onclick="smartApplyVariant(' + jsArg(smartBenchSlot) + ', ' + jsArg(v) + ', ' + jsArg(name) + ')">' + esc(t('Применить')) + '</button>' +
   '</div>';
 }
 
@@ -380,7 +395,7 @@ function renderSmartBenchBest(best){
   return '<div class="suggest mt-sm">' + icon('auto', 's24') +
     '<span class="grow"><strong>' + esc(t('Рекомендация: {0}', best.name)) + '</strong><br>' +
     esc(t('Успешно: {0}/{1} · {2} мс', best.ok, best.total, best.avg_ms)) + '</span>' +
-    '<button class="btn sm state" onclick="smartApplyVariant(' + jsArg(best.slot || smartBenchSlot) + ', ' + jsArg(best.v) + ', ' + jsArg(best.name) + ')">' +
+    '<button type="button" class="btn sm state" onclick="smartApplyVariant(' + jsArg(best.slot || smartBenchSlot) + ', ' + jsArg(best.v) + ', ' + jsArg(best.name) + ')">' +
       esc(t('Сделать основным')) +
     '</button>' +
   '</div>';

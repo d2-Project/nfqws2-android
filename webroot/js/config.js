@@ -32,13 +32,19 @@ async function resetConf(){
 }
 async function loadImports(){
   const r = await ctlx(['list-imports']);
-  const names = r.code ? [] : r.out.split('\n').map(s => s.trim()).filter(Boolean);
+  if(r.code){
+    setHTML('impList', '<div class="empty"><span class="empty-icon">' + icon('warn', 's24') + '</span><span>' +
+      esc(errText(r, 'Не удалось загрузить')) + '</span>' +
+      '<button type="button" class="btn tonal sm state" onclick="loadImports()">' + esc(t('Повторить')) + '</button></div>');
+    return;
+  }
+  const names = r.out.split('\n').map(s => s.trim()).filter(Boolean);
   setHTML('impList', names.length ? names.map(n =>
     '<div class="list-item import-row">' +
       '<button type="button" class="import-open state" data-imp="' + esc(n) + '" onclick="openImport(this.dataset.imp)">' +
         '<span class="li-icon">' + icon('file', 's24') + '</span>' +
-        '<span class="li-text"><span class="li-primary truncate">' + esc(n) + '</span></span></button>' +
-      '<button class="icon-btn sm state" aria-haspopup="menu" aria-label="' + esc(t('Действия с конфигом {0}', n)) + '"' +
+        '<span class="li-text"><span class="li-primary truncate" title="' + esc(n) + '">' + esc(n) + '</span></span></button>' +
+      '<button type="button" class="icon-btn sm state" aria-haspopup="menu" aria-label="' + esc(t('Действия с конфигом {0}', n)) + '"' +
         ' data-imp="' + esc(n) + '" onclick="importMenu(this, this.dataset.imp)">' +
         icon('more', 's24') + '</button>' +
     '</div>').join('')

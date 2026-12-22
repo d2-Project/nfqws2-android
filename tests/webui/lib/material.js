@@ -233,6 +233,98 @@ module.exports = async function material(browser, index, stub) {
     await page.evaluate(() => toast('Done'));
     await page.clock.fastForward(4500);
     truthy(await page.locator('#prompt-container').isHidden(), 'plain notifications expire');
+
+    // Actionable snackbar remains reachable over an open sheet
+    await page.evaluate(() => { openSheet('monet-modal'); toast('Err', {label:'Retry', fn:()=>{}}); });
+    truthy(await page.evaluate(() => !$('prompt-container').inert && $('prompt-container').classList.contains('show')),
+      'actionable snackbar stays interactive over an open sheet');
+    await page.evaluate(() => { dismissSnack(); });
+    truthy(await page.evaluate(() => {
+      const n = $('cd-lum-num'), r = n.getBoundingClientRect();
+      return r.height >= 48 && !!document.querySelector('#monet-modal .sheet-scroll');
+    }), 'monet sheet uses .sheet-scroll and #cd-lum-num meets 48px height');
+    await page.evaluate(() => closeSheet());
+
+    // Reduced motion keeps indeterminate progress bar visible and stops transitions
+    truthy(await page.evaluate(() => {
+      const barWrap = $('progress-top');
+      barWrap.hidden = false;
+      const bar = barWrap.querySelector('.bar');
+      const cs = getComputedStyle(bar);
+      const sheetCs = getComputedStyle(document.querySelector('.sheet'));
+      const ok = cs.animationName === 'none' && bar.getBoundingClientRect().width > 0 && parseFloat(sheetCs.transitionDuration) === 0;
+      barWrap.hidden = true;
+      return ok;
+    }), 'reduced motion keeps indeterminate progress bar visible and zeros sheet transitions');
+
+    // Global >= 12px computed text floor and hero stealth pill hit target
+    await size(360, 800);
+    await go('control');
+    await touch('#stealth-pill', 'hero stealth pill owns a 48px touch area');
+    truthy(await page.evaluate(() => {
+      const bad = [];
+      for(const pg of ['control', 'lists', 'logs', 'config', 'bench']){
+        navigate(pg);
+        const root = document.querySelector('.page[data-page="' + pg + '"]');
+        root.querySelectorAll('*').forEach(el => {
+          if(!el.childNodes.length || el.offsetParent === null) return;
+          const hasText = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim().length > 0);
+          if(!hasText) return;
+          const fs = parseFloat(getComputedStyle(el).fontSize);
+          if(fs < 11.9) bad.push(pg + ':' + el.className + '=' + fs);
+        });
+      }
+      navigate('control');
+      return bad.length === 0;
+    }), 'every visible text node across 5 primary screens meets 12px floor');
+
+    // Stealth sheet renders shared .card/.list/.pill primitives cleanly
+    await page.evaluate(() => openStealthSheet());
+    truthy(await page.evaluate(() => {
+      const b = $('stealth-sheet-body');
+      return b.querySelectorAll('.card').length >= 2 && b.querySelectorAll('.list > .list-item').length >= 3 && !b.querySelector('.stealth-mode-card');
+    }), 'stealth sheet uses shared M3 card, list and pill primitives');
+    await page.evaluate(() => closeSheet());
+
+    // Error state != empty state for catalog & replaced sheets
+    truthy(await page.evaluate(async () => {
+      const orig = window.ctlx;
+      window.ctlx = async () => ({ code: 1, err: 'boom' });
+      await loadCatalogCategory('tcp_tls');
+      const catHtml = $('catalog-list').innerHTML;
+      await openReplacedSheet();
+      const repHtml = $('replaced-list').innerHTML;
+      closeSheet();
+      window.ctlx = orig;
+      return catHtml.includes('boom') && !catHtml.includes('Каталог пуст') && repHtml.includes('boom') && !repHtml.includes('Архив пуст');
+    }), 'catalog and replaced sheets show error recovery instead of empty state on backend failure');
+
+    // EN pluralization in smart.js
+    truthy(await page.evaluate(() => {
+      const prev = LANG;
+      LANG = 'en';
+      const s1 = plural(1, 'site', 'sites', 'sites');
+      const s21 = plural(21, 'site', 'sites', 'sites');
+      LANG = prev;
+      return s1 === '1 site' && s21 === '21 sites';
+    }), 'smart.js plural() uses English rules for 21 sites');
+
+    // RTL and 200% root-scale smoke checks
+    await size(360, 800);
+    await go('control');
+    truthy(await page.evaluate(() => {
+      document.documentElement.dir = 'rtl';
+      const ok = document.documentElement.scrollWidth <= window.innerWidth + 1;
+      document.documentElement.dir = '';
+      return ok;
+    }), '360px control screen has no horizontal overflow under dir="rtl"');
+    truthy(await page.evaluate(() => {
+      document.documentElement.style.fontSize = '32px';
+      const ok = document.documentElement.scrollWidth <= window.innerWidth + 1;
+      document.documentElement.style.fontSize = '';
+      return ok;
+    }), '360px control screen has no horizontal overflow at 200% root font-size');
+
     eq('', errors.join(' | '), 'no browser errors during the Material flows');
   } finally {
     await ctx.close();

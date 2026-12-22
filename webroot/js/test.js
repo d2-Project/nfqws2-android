@@ -1288,7 +1288,7 @@ function renderRecommendation(){
   }
   html += '<div class="row wrap gap-sm mt-md">';
   if(rec.strategy){
-    html += '<button class="btn with-icon state ' + (isCurrent ? 'tonal' : '') + '" onclick="applyRecommendedStrategy(' + jsArg(rec.strategy) + ')"' + (isCurrent ? ' disabled' : '') + '>' +
+    html += '<button type="button" class="btn with-icon state ' + (isCurrent ? 'tonal' : '') + '" onclick="applyRecommendedStrategy(' + jsArg(rec.strategy) + ')"' + (isCurrent ? ' disabled' : '') + '>' +
       icon(isCurrent ? 'check' : 'tune', 's18') +
       '<span>' + (isCurrent ? esc(t('Стратегия «{0}» уже действует', stratTitle)) : esc(t('Применить «{0}»', stratTitle))) + '</span>' +
     '</button>';
@@ -1298,13 +1298,13 @@ function renderRecommendation(){
     rec.altStrategies.forEach(altName => {
       const isAltCur = cur === altName;
       const altTitle = typeof strategyName === 'function' ? strategyName(altName) : altName;
-      html += '<button class="btn tonal sm state" onclick="applyRecommendedStrategy(' + jsArg(altName) + ')"' + (isAltCur ? ' disabled' : '') + '>' +
+      html += '<button type="button" class="btn tonal sm state" onclick="applyRecommendedStrategy(' + jsArg(altName) + ')"' + (isAltCur ? ' disabled' : '') + '>' +
         '<span>' + esc(isAltCur ? altTitle + ' (' + t('действует') + ')' : altTitle) + '</span>' +
       '</button>';
     });
   }
 
-  html += '<button class="btn text sm with-icon state" onclick="startBenchFromRec()">' +
+  html += '<button type="button" class="btn text sm with-icon state" onclick="startBenchFromRec()">' +
     icon('tune', 's16') +
     '<span>' + esc(t('Полный автоподбор по всем стратегиям')) + '</span>' +
   '</button>';
@@ -1648,11 +1648,11 @@ function dcRender(q, st, done){
   if(done && st.mode){
     const acts = [];
     if(!st.lists.some(l => l.role === 'host'))
-      acts.push('<button class="btn tonal with-icon state" onclick="dcAddUser(' + jsArg(q) + ')">' + icon('add', 's18') + '<span>' + esc(t('Добавить в user.list')) + '</span></button>');
+      acts.push('<button type="button" class="btn tonal with-icon state" onclick="dcAddUser(' + jsArg(q) + ')">' + icon('add', 's18') + '<span>' + esc(t('Добавить в user.list')) + '</span></button>');
     if(st.lists.length)
-      acts.push('<button class="btn text state" aria-haspopup="menu" onclick="dcPickList(this)">' + esc(t('Открыть список')) + '</button>');
-    acts.push('<button class="btn tonal with-icon state" id="dc-stab-btn" onclick="dcToggleStability(' + jsArg(q) + ')">' + icon('test', 's18') + '<span>' + esc(t('Проба стабильности (30 с)')) + '</span></button>');
-    acts.push('<button class="btn text with-icon state" onclick="dcDiscoverPageHosts(' + jsArg(q) + ')">' + icon('globe', 's18') + '<span>' + esc(t('Ресурсы страницы')) + '</span></button>');
+      acts.push('<button type="button" class="btn text state" aria-haspopup="menu" onclick="dcPickList(this)">' + esc(t('Открыть список')) + '</button>');
+    acts.push('<button type="button" class="btn tonal with-icon state" id="dc-stab-btn" onclick="dcToggleStability(' + jsArg(q) + ')">' + icon('test', 's18') + '<span>' + esc(t('Проба стабильности (30 с)')) + '</span></button>');
+    acts.push('<button type="button" class="btn text with-icon state" onclick="dcDiscoverPageHosts(' + jsArg(q) + ')">' + icon('globe', 's18') + '<span>' + esc(t('Ресурсы страницы')) + '</span></button>');
     dcLast = st;
     if(acts.length) out.push('<div class="row wrap gap-sm">' + acts.join('') + '</div>');
   }
@@ -1741,17 +1741,26 @@ async function dcToggleStability(q){
   dcRenderStability();
 
   try {
-    await ctlx(['probe-stability', dom, '30'], 180000, line => {
+    const stabRes = await ctlx(['probe-stability', dom, '30'], 180000, line => {
       if(tok !== dcStabToken || !dcStabState) return;
       parseStabilityLine(dcStabState, line);
       dcScheduleStabilityRender(dcStabState.done);
     });
+    if(tok === dcStabToken && dcStabState && !dcStabState.done){
+      if(stabRes && stabRes.code){
+        dcStabState.verdict = 'error';
+        dcStabState.err = errText(stabRes, 'Проверка не завершена');
+      }
+    }
   } finally {
     if(tok === dcStabToken){
       dcStabRunning = false;
       if(dcStabState && !dcStabState.done){
         dcStabState.done = true;
-        if(!dcStabState.verdict) dcStabState.verdict = dcStabState.fail === 0 ? 'clean' : (dcStabState.firstFail >= 10 && dcStabState.ok > 0 ? 'adaptive' : 'immediate_fail');
+        if(!dcStabState.verdict){
+          if((dcStabState.ok + dcStabState.fail) === 0) dcStabState.verdict = 'error';
+          else dcStabState.verdict = dcStabState.fail === 0 ? 'clean' : (dcStabState.firstFail >= 10 && dcStabState.ok > 0 ? 'adaptive' : 'immediate_fail');
+        }
       }
       const b2 = $('dc-stab-btn');
       if(b2){
@@ -1790,6 +1799,10 @@ function dcRenderStability(){
     badgeClass = 'warn';
     badgeText = t('Недоступно');
     descText = t('На устройстве нет curl или wget для выполнения пробы стабильности.');
+  } else if(st.verdict === 'error'){
+    badgeClass = 'bad';
+    badgeText = t('Сбой');
+    descText = st.err || t('Проверка не завершена');
   } else if(st.verdict === 'clean'){
     badgeClass = 'ok';
     badgeText = t('Стабильно ({0}/{1})', st.ok, st.ok + st.fail);
@@ -1882,10 +1895,10 @@ async function dcDiscoverPageHosts(domain){
     '<span class="li-secondary">' + esc(domain) + '</span></span></div>';
 
   let hostsRaf = 0;
-  const paintHosts = done => {
+  const paintHosts = (done, errMsg) => {
     if(done){
       if(hostsRaf){ _dcCaf(hostsRaf); hostsRaf = 0; }
-      renderPageHostsList(domain, true);
+      renderPageHostsList(domain, true, errMsg);
       return;
     }
     if(!hostsRaf){
@@ -1903,20 +1916,22 @@ async function dcDiscoverPageHosts(domain){
     }
   };
 
+  let hostsErr = '';
   try {
-    await ctlx(['page-hosts', domain], 60000, onLine);
+    const phr = await ctlx(['page-hosts', domain], 60000, onLine);
+    if(phr && phr.code && !dcPageHosts.length) hostsErr = errText(phr, 'Не удалось загрузить');
   } finally {
     dcPageHostsRunning = false;
-    paintHosts(true);
+    paintHosts(true, hostsErr);
   }
 }
 
-function renderPageHostsList(domain, done){
+function renderPageHostsList(domain, done, errMsg){
   const el = $('dc-hosts-box');
   if(!el) return;
   if(!dcPageHosts.length && done){
     el.innerHTML = '<div class="list-item"><span class="li-text"><span class="li-secondary">' +
-      esc(t('Внешние ресурсы не найдены или страница недоступна')) + '</span></span></div>';
+      esc(errMsg || t('Внешние ресурсы не найдены или страница недоступна')) + '</span></span></div>';
     return;
   }
 
@@ -1945,7 +1960,7 @@ function renderPageHostsList(domain, done){
 
   if(done && dcPageHosts.length){
     html += '<div class="row mt-sm gap-sm">' +
-      '<button class="btn tonal with-icon state" id="dc-add-hosts-btn" onclick="dcAddSelectedHosts()">' +
+      '<button type="button" class="btn tonal with-icon state" id="dc-add-hosts-btn" onclick="dcAddSelectedHosts()">' +
         icon('add', 's18') +
         '<span>' + esc(t('Добавить выбранные в user.list')) + '</span>' +
       '</button>' +

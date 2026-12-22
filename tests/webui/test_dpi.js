@@ -151,7 +151,8 @@ const benchRowFail = sandbox.renderBenchRow(2, 'default', 0, 30, 0, 'tls_rst', f
 truthy(benchRowFail.includes('status bad') && benchRowFail.includes('0%') && benchRowFail.includes('TLS RST'), 'Bench failed row renders with status bad and reason');
 
 const benchRowSvc = sandbox.renderBenchRow(3, 'fake_tls_auto', 20, 30, 40, '-', false, 1, 0);
-truthy(benchRowSvc.includes('YT ✓') && benchRowSvc.includes('DC ✗'), 'Bench row displays YouTube and Discord status pills');
+truthy(benchRowSvc.includes('YT ') && benchRowSvc.includes('i-check') && benchRowSvc.includes('DC ') && benchRowSvc.includes('i-close'),
+  'Bench row displays YouTube and Discord status pills with Material Symbols');
 
 sandbox.renderBenchBest('fake_tls_auto', 25, 30, 45, 'alt4', 'fake_tls_auto');
 const bestEl = sandbox.$('bench-best');
@@ -802,6 +803,24 @@ eq('Выбрано 2: alt, exp', sandbox.$('bench-select-summary').textContent, 
   await sandbox.addTestDomainToUser('blocked.example');
   eq('add failed', lastDomainToast, 'addTestDomainToUser surfaces backend error from r.code');
   sandbox.toast = origToast;
+
+  // dcToggleStability must report error (not clean) when backend fails or returns 0 ticks
+  const origCtlx = sandbox.ctlx;
+  let stabErrHtml = '';
+  sandbox.$('dc-q').value = 'example.com';
+  sandbox.$('dc-stab-card').innerHTML = '';
+  Object.defineProperty(sandbox.$('dc-stab-card'), 'innerHTML', {
+    get: () => stabErrHtml, set: v => { stabErrHtml = v; }, configurable: true
+  });
+  sandbox.ctlx = async () => ({ code: 1, err: 'probe failed' });
+  await sandbox.dcToggleStability();
+  truthy(vm.runInContext('dcStabState.verdict', sandbox) === 'error' && !stabErrHtml.includes('Стабильно'),
+    'dcToggleStability reports error instead of false clean on non-zero r.code');
+  sandbox.ctlx = async () => ({ code: 0, out: '' });
+  await sandbox.dcToggleStability();
+  truthy(vm.runInContext('dcStabState.verdict', sandbox) === 'error' && !stabErrHtml.includes('Стабильно'),
+    'dcToggleStability reports error instead of false clean on 0 measured ticks');
+  sandbox.ctlx = origCtlx;
 
   finish();
 })().catch(e => {
