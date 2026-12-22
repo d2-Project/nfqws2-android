@@ -1,6 +1,6 @@
 {
   "about": "Что взято из чужих проектов и до какой версии. Обновляется при каждом переносе изменений; читает трекер обновлений и тесты целостности.",
-  "updated": "2026-12-22",
+  "updated": "2026-12-23",
   "module": "nfqws2-android v3.4.0",
   "projects": [
     {
@@ -9,10 +9,10 @@
       "repo": "bol-van/zapret2",
       "branch": "master",
       "track": "commits",
-      "ref": "b2be05b5b98474181af719c6b1bffb2fabe987ae",
-      "label": "v1.0.9+ (18.12)",
-      "date": "2026-12-18T10:57:06Z",
-      "use": "Сборка nfqws2 закреплена на b2be05b. В апстриме — совместимость с Android: applist.c под __ANDROID__ подключает andr/ifaddrs.h, Pctermid в lua_posix/ext/stdio.c возвращает /dev/tty; в manual добавлены пояснения про applist, tcp_diag/udp_diag и kmod-inet-diag. Lua-скрипты не менялись. Патч 001-tls-reasm-fastpath перебазирован на новый docs без сдвигов и fuzz; патчи 002 и 003 применились без изменений. Фильтрация приложений в Android по-прежнему работает по UID."
+      "ref": "60718142ffca117b657e72d964ba91694a9ab5a2",
+      "label": "v1.0.9+ (22.12)",
+      "date": "2026-12-22T18:20:42Z",
+      "use": "Сборка nfqws2 закреплена на 60718142f. В апстриме (22.12): фикс длины/смещений BPF-фильтра в seccomp (sec.c), совместимость lua_posix/ext/stdio.c с LuaJIT (/dev/fd/%d через io.open), фикс восстановления обработчика сигналов в signal.c (upvalue 2), поведение сигналов в nfqws.c (req_quit на SIGHUP без intercept, SIGUSR1/2 только с sandbox), косметика applist.c и описание uname() в docs. Lua-скрипты не менялись; все 3 патча (001–003) применились чисто."
     },
     {
       "id": "ext",
@@ -88,10 +88,10 @@
       "repo": "Dushnilin/tachyon",
       "branch": "main",
       "track": "commits",
-      "ref": "4ba78401aa069a652307b85718d9a2ef94ddb55a",
-      "label": "v2.0.4+ (18.12)",
-      "date": "2026-12-18T20:18:30Z",
-      "use": "В v2.0.4+ — релиз 2.0.4, фиксы LuCI и amnezia premium, починка non-cidr диапазонов в selective ebpf, gcp-подсети для голоса Discord. Компоненты OpenWrt не переносятся. Подсети голоса не переносились: они заданы только для UDP-портов голоса, а наш ipset_discord.list используется в TCP/443 TLS-профилях, и 34.0.0.0/9 затронул бы обычный TCP/443; голос на Android фильтруется по портам и L7 (discord, stun). Проверку белых списков выполняют wlwatch и wl_probe."
+      "ref": "2765c43e3a50aa868ab7bcda9cc026248508c4ae",
+      "label": "v2.0.5-beta.1 (22.12)",
+      "date": "2026-12-22T06:40:56Z",
+      "use": "В v2.0.5-beta.1 (22.12) — self-heal и автоисправления диагностики OpenWrt/Rust, исключения STUN по IP/CIDR/MAC/tailscale_derp, batch API инбаундов, правки LuCI/форм и mips atomic; smart_detect расширен на прозрачные inbound ebpf/tun. Компоненты OpenWrt/tachyon-core к Android NFQUEUE не относятся, переносить нечего."
     },
     {
       "id": "bindhosts",
@@ -166,10 +166,10 @@
       "repo": "necronicle/z2k",
       "branch": "z2k-enhanced",
       "track": "commits",
-      "ref": "34724711a4148d6f47e576e0fea130e4f5ddf1e3",
-      "label": "p-89.13 (21.12)",
-      "date": "2026-12-21T07:14:17Z",
-      "use": "Профиль z2k использует TCP из strats_new2.txt, QUIC из quic_strats.ini и Discord из lib/config_official.sh. Из z2k-modern-core.lua перенесены ключи для circular и z2k_voice_fake. Сохранены локальные проверки IPv6, размера пакетов и повторной отправки. Вместо безусловного send/drop исходный пакет пропускается штатно. Системные службы роутера не переносятся."
+      "ref": "ad3c2b220ccbe31dd21f272b216c66b6e03a5282",
+      "label": "p-89.14 (22.12)",
+      "date": "2026-12-22T14:22:43Z",
+      "use": "Профиль z2k использует TCP из strats_new2.txt, QUIC из quic_strats.ini и Discord из lib/config_official.sh. Из z2k-modern-core.lua перенесены ключи для circular и z2k_voice_fake. В p-89.14 (22.12) из очереди роутера исключены локальные UDP-порты Minecraft Bedrock 19132–19133: в нашем UDP_PORTS эти порты и так не входят."
     }
   ]
 }

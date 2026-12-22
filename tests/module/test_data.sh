@@ -591,21 +591,21 @@ while read -r proj ref; do
       "Android build pins the reviewed zapret2 commit"
   fi
 done <<'UPSTREAM_REFS'
-zapret2 b2be05b5b98474181af719c6b1bffb2fabe987ae
+zapret2 60718142ffca117b657e72d964ba91694a9ab5a2
 ext 4bdf1a7cf2424acf3125984243264697078355bd
 nfqws-menu e2a284c26f1734cd181bd6daaaa7d57f1f66d972
 flowseal 25e5ea9d7ac0938bbfbce8e13537cb15f14d227e
 zapret2-next 0b36eeb564cf99418dd9d3f673e89c91ca225369
 zapret-manager f1552c1131f9896304591b2cbfc4db9dd7ea2b16
 nfqws2-keenetic v1.6.2
-tachyon 4ba78401aa069a652307b85718d9a2ef94ddb55a
+tachyon 2765c43e3a50aa868ab7bcda9cc026248508c4ae
 bindhosts v2.1.5
 nfqws2-keenetic-selector f4951029fbbadbb169e178268e937dae75fabc7f
 nfqws-menu-openwrt 6f51b9b9799eafa6ca2492ac8e22a7b1817b64de
 netzapret 1a3ebb86adb3f042ca3d5a83d6a18d7c9c8111d8
 dpi-detector 1f7a2c1c1555c6347fb4535a5425a9a5c463382d
 kinlay0 3b7ece9a067fed22957aad861d00b3048fc0a0f3
-z2k 34724711a4148d6f47e576e0fea130e4f5ddf1e3
+z2k ad3c2b220ccbe31dd21f272b216c66b6e03a5282
 UPSTREAM_REFS
 
 exp14=$(cat "$REPO_DIR/strategies/exp14.conf")
