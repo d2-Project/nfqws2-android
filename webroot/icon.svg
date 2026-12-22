@@ -1,9 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg"
- width="512.000000pt" height="512.000000pt" viewBox="0 0 512.000000 512.000000"
+ width="512" height="512" viewBox="0 0 512 512"
  preserveAspectRatio="xMidYMid meet">
+<style>
+  .fg { fill: #141218; }
+  @media (prefers-color-scheme: dark) { .fg { fill: #e6e0e9; } }
+</style>
 
-<g transform="translate(0.000000,512.000000) scale(0.100000,-0.100000)"
-fill="#000000" stroke="none">
+<g transform="translate(0,512) scale(0.1,-0.1)"
+class="fg" stroke="none">
 <path d="M1555 5093 c-148 -8 -381 -36 -495 -59 -566 -114 -860 -408 -974
 -974 -59 -293 -61 -337 -61 -1500 0 -1163 2 -1207 61 -1500 114 -566 408 -860
 974 -974 293 -59 337 -61 1500 -61 1163 0 1207 2 1500 61 566 114 860 408 974

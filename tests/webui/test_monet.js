@@ -297,5 +297,55 @@ sect('android monet detection');
   await sandbox.detectSystemMonet(false);
   eq('#2a5d9c', vm.runInContext('currentSeed', sandbox), 'detectSystemMonet skips 7-char hex strings and extracts 8-char ARGB color');
 
+  sect('WCAG 2.1 contrast across palettes & modes');
+  const wcagLum = hex => {
+    const rgb = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map(v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+    return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+  };
+  const wcagRatio = (a, b) => {
+    const l1 = wcagLum(a), l2 = wcagLum(b);
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  };
+  const mixHex = (fg, bg, t) => '#' + [1, 3, 5].map(i => {
+    const f = parseInt(fg.slice(i, i + 2), 16), b = parseInt(bg.slice(i, i + 2), 16);
+    return Math.round(f * t + b * (1 - t)).toString(16).padStart(2, '0');
+  }).join('');
+  const wcagSeeds = ['#6750a4', ...palettes.map(p => p[1]), '#ff0000', '#0000ff', '#00ff00', '#8a8690'];
+  const failures = [];
+  for (const seed of wcagSeeds) {
+    const isMono = seed.toLowerCase() === '#757575';
+    for (const [dark, amoled] of [[false, false], [true, false], [true, true]]) {
+      const r = vm.runInContext(`roles(${JSON.stringify(seed)}, ${dark}, ${amoled}, ${isMono})`, sandbox);
+      const pairs = [
+        ['onPrimary/primary', r.onPrimary, r.primary, 4.5],
+        ['onPrimaryContainer/primaryContainer', r.onPrimaryContainer, r.primaryContainer, 4.5],
+        ['onSecondary/secondary', r.onSecondary, r.secondary, 4.5],
+        ['onSecondaryContainer/secondaryContainer', r.onSecondaryContainer, r.secondaryContainer, 4.5],
+        ['onTertiary/tertiary', r.onTertiary, r.tertiary, 4.5],
+        ['onTertiaryContainer/tertiaryContainer', r.onTertiaryContainer, r.tertiaryContainer, 4.5],
+        ['onError/error', r.onError, r.error, 4.5],
+        ['onErrorContainer/errorContainer', r.onErrorContainer, r.errorContainer, 4.5],
+        ['onSurface/surface', r.onSurface, r.surface, 4.5],
+        ['onSurfaceVariant/surface', r.onSurfaceVariant, r.surface, 4.5],
+        ['onSurfaceVariant/scHighest', r.onSurfaceVariant, r.surfaceContainerHighest, 4.5],
+        ['inverseOnSurface/inverseSurface', r.inverseOnSurface, r.inverseSurface, 4.5],
+        ['inversePrimary/inverseSurface', r.inversePrimary, r.inverseSurface, 4.5],
+        ['outline/scHighest', r.outline, r.surfaceContainerHighest, 3.0]
+      ];
+      for (const [label, fg, bg, min] of pairs) {
+        const cr = wcagRatio(fg, bg);
+        if (cr < min) failures.push(`${seed} d=${dark} a=${amoled} ${label}: ${cr.toFixed(2)} < ${min}`);
+      }
+      for (const bg of [r.surface, r.surfaceContainerLow, r.surfaceContainer, r.surfaceContainerHigh, r.surfaceContainerHighest]) {
+        for (const [stName, fg] of [['statusOk', r.statusOk], ['statusWarn', r.statusWarn], ['statusBad', r.statusBad]]) {
+          const cr = wcagRatio(fg, mixHex(fg, bg, 0.14));
+          if (cr < 4.5) failures.push(`${seed} d=${dark} a=${amoled} ${stName}@14% on ${bg}: ${cr.toFixed(2)} < 4.5`);
+        }
+      }
+    }
+  }
+  eq('', failures.join('; '), `all palette/mode WCAG pairs pass (${wcagSeeds.length} seeds x 3 modes)`);
+
   finish();
 })();

@@ -61,10 +61,11 @@ const inGamut = rgb => rgb[0] >= -.2 && rgb[0] <= 255.2 && rgb[1] >= -.2 && rgb[
 /* ColorSpec2025: Chroma ratios aligned with Material Design 3 Expressive spec
    and yellow/amber hue roll-off to prevent clipping / olive distortion at tone >= 85 */
 const CHROMA = {primary: 1, secondary: .45, tertiary: .65, neutral: .05, neutralVariant: .14, error: .85};
+const MAX_CHROMA = {primary: 120, secondary: 24, tertiary: 32, neutral: 4, neutralVariant: 8, error: 84};
 const TERTIARY_HUE = Math.PI / 3;
 function tone(lab, t, palette, hueShift){
   const seedC = Math.hypot(lab[1], lab[2]);
-  let chroma = seedC < .4 ? 0 : seedC * CHROMA[palette];
+  let chroma = seedC < .4 ? 0 : Math.min(MAX_CHROMA[palette] || 120, seedC * CHROMA[palette]);
   const hue = Math.atan2(lab[2], lab[1]) + (hueShift || 0);
   const deg = ((hue * 180 / Math.PI) % 360 + 360) % 360;
   if(t >= 85 && deg >= 70 && deg <= 130){
@@ -262,8 +263,12 @@ function applyTheme(skipUI){
   document.documentElement.setAttribute('data-monochrome', monochrome ? 'true' : 'false');
   const noAnim = isAnimationsDisabled();
   document.documentElement.setAttribute('data-animations', noAnim ? 'false' : 'true');
-  const meta = document.querySelector('meta[name="theme-color"]');
-  if(meta) meta.setAttribute('content', R.background);
+  if(typeof document.querySelectorAll === 'function'){
+    document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute('content', R.background));
+  } else {
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if(meta) meta.setAttribute('content', R.background);
+  }
   if(!skipUI) drawThemeUI();
 }
 /* The wheel picks hue by angle and saturation by radius; the theme applies during the drag, stored on release */
@@ -311,6 +316,7 @@ function syncPicker(fromSeed){
   th.style.top = (50 - Math.cos(a) * r) + '%';
   th.style.background = currentSeed;
   $('wheel').setAttribute('aria-valuenow', Math.round(wheelH));
+  $('wheel').setAttribute('aria-valuetext', Math.round(wheelH) + '°, ' + Math.round(wheelS * 100) + '%');
   $('custom-swatch').style.background = currentSeed;
   if(document.activeElement !== $('custom-hex-input')) $('custom-hex-input').value = currentSeed.replace('#', '').toUpperCase();
 }
