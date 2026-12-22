@@ -428,6 +428,8 @@ assert_eq "" "$cat_banned" "catalogs contain no removed or broken desync modules
 bad_md5=$(grep -hv '^[[:space:]]*#' "$REPO_DIR"/defaults/*.conf "$REPO_DIR"/strategies/*.conf "$REPO_DIR"/strategy-catalogs/*.list 2>/dev/null \
   | tr ' \t"' '\n\n\n' | grep '^--lua-desync=' | grep ':tcp_md5' | grep -v ':tcp_nop_del' || true)
 assert_eq "" "$bad_md5" "every :tcp_md5 invocation includes :tcp_nop_del to preserve 40B options budget"
+builder_bad_md5=$(grep -nE "['\"]tcp_md5['\"]" "$REPO_DIR/webroot/js/builder.js" 2>/dev/null || true)
+assert_eq "" "$builder_bad_md5" "strategy builder never emits bare tcp_md5 without tcp_nop_del"
 
 bad_ttl0=$(grep -hnE -- ':(ip_ttl|ip6_ttl)=0(:|$| |")' "$REPO_DIR"/defaults/*.conf "$REPO_DIR"/strategies/*.conf "$REPO_DIR"/strategy-catalogs/*.list 2>/dev/null || true)
 assert_eq "" "$bad_ttl0" "configs and catalogs contain no invalid ip_ttl=0 or ip6_ttl=0"
@@ -667,11 +669,13 @@ assert_contains "$(cat "$REPO_DIR/lua/zapret-lib.lua")" "function pos_parse" "za
 assert_contains "$(cat "$REPO_DIR/strategies/universal_v13.conf")" "quic_upgrade" "universal_v13 pairs quic_upgrade after fake in QUIC profile"
 assert_contains "$(cat "$REPO_DIR/defaults/nfqws2.conf")" "--lua-desync=multisplit:pos=1,midsld" "defaults/nfqws2.conf preserves pos=1 split (nfqws-menu PR #47)"
 assert_contains "$(cat "$REPO_DIR/strategies/MartinBacker.conf")" "--lua-desync=multisplit:pos=1,midsld" "MartinBacker preserves pos=1 split (nfqws-menu PR #47)"
-assert_contains "$(cat "$REPO_DIR/lists/ipset.list")" "3.127.64.0/20" "lists/ipset.list carries netzapret Roblox subnet 3.127.64.0/20"
-assert_contains "$(cat "$REPO_DIR/lists/ipset.list")" "18.196.208.0/20" "lists/ipset.list carries netzapret Roblox subnet 18.196.208.0/20"
-assert_contains "$(cat "$REPO_DIR/lists/ipset.list")" "52.28.208.0/20" "lists/ipset.list carries netzapret Roblox subnet 52.28.208.0/20"
-assert_contains "$(cat "$REPO_DIR/defaults/lists/ipset.list")" "18.196.208.0/20" "defaults/lists/ipset.list carries netzapret Roblox subnet 18.196.208.0/20"
-assert_contains "$(cat "$REPO_DIR/defaults/lists/ipset.list")" "52.28.208.0/20" "defaults/lists/ipset.list carries netzapret Roblox subnet 52.28.208.0/20"
+# netzapret Roblox /20 subnets (3.127.64.0/20, 18.196.208.0/20, 52.28.208.0/20) are covered by these supernets
+assert_contains "$(cat "$REPO_DIR/lists/ipset.list")" "3.0.0.0/8" "lists/ipset.list covers netzapret Roblox subnet 3.127.64.0/20 via 3.0.0.0/8"
+assert_contains "$(cat "$REPO_DIR/lists/ipset.list")" "18.192.0.0/11" "lists/ipset.list covers netzapret Roblox subnet 18.196.208.0/20 via 18.192.0.0/11"
+assert_contains "$(cat "$REPO_DIR/lists/ipset.list")" "52.0.0.0/10" "lists/ipset.list covers netzapret Roblox subnet 52.28.208.0/20 via 52.0.0.0/10"
+assert_contains "$(cat "$REPO_DIR/defaults/lists/ipset.list")" "3.0.0.0/8" "defaults/lists/ipset.list covers netzapret Roblox subnet 3.127.64.0/20 via 3.0.0.0/8"
+assert_contains "$(cat "$REPO_DIR/defaults/lists/ipset.list")" "18.192.0.0/11" "defaults/lists/ipset.list covers netzapret Roblox subnet 18.196.208.0/20 via 18.192.0.0/11"
+assert_contains "$(cat "$REPO_DIR/defaults/lists/ipset.list")" "52.0.0.0/10" "defaults/lists/ipset.list covers netzapret Roblox subnet 52.28.208.0/20 via 52.0.0.0/10"
 assert_contains "$(cat "$REPO_DIR/defaults/lists/exclude.list")" "xmeye.org" "defaults/lists/exclude.list includes XMeye P2P excludes"
 assert_contains "$(cat "$REPO_DIR/lists/exclude.list")" "xmeye.org" "lists/exclude.list includes XMeye P2P excludes"
 assert_contains "$(cat "$REPO_DIR/defaults/lists/exclude.list")" "xiaozhi.me" "defaults/lists/exclude.list includes xiaozhi.me exclude (Zapret-Manager v5.115)"

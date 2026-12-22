@@ -164,7 +164,8 @@ function xraySetLive(on){
 async function xrayLiveTick(){
   if(!xrayLive) return;
   if(xrayLiveTimer){ clearTimeout(xrayLiveTimer); xrayLiveTimer = null; }
-  if(currentPage === 'diag' && !document.hidden && !xrayPulsing){
+  if(currentPage !== 'diag' || document.hidden) return;
+  if(!xrayPulsing){
     const token = xrayToken;
     if(xrayInfo && xrayInfo.running && xrayInfo.debugActive){
       const r = await ctlx(['xray', 'events', String(xrayOffset)], 15000, l => { if(token === xrayToken) xrayLine(l); });
@@ -173,8 +174,16 @@ async function xrayLiveTick(){
       await xrayState();
     }
   }
-  if(xrayLive) xrayLiveTimer = setTimeout(xrayLiveTick, 2000);
+  if(xrayLive && currentPage === 'diag' && !document.hidden) xrayLiveTimer = setTimeout(xrayLiveTick, 2000);
 }
+
+document.addEventListener('visibilitychange', () => {
+  if(document.hidden){
+    if(xrayLiveTimer){ clearTimeout(xrayLiveTimer); xrayLiveTimer = null; }
+  } else if(currentPage === 'diag' && xrayLive && !xrayLiveTimer){
+    xrayLiveTick();
+  }
+});
 
 async function xrayEnableDebug(){
   const r = await withBusy(['set', 'LOG_LEVEL', '1']);

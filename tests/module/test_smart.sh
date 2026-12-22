@@ -424,7 +424,7 @@ assert_contains "$(grep -o 'slot=tls:pass=14:base=[0-9,-]*:first=[0-9]*' "$REPO_
 assert_contains "$(grep 'strategy=35' "$REPO_DIR/strategies/smart.conf" | grep 'fake:blob=tls_clienthello')" "tcp_ts=-600000" "eduncey #4: the fake ClientHello is fooled too"
 
 section "CircumVolve smart.conf integration and version bump"
-assert_contains "$(grep '^SMART_CONF_VER=' "$REPO_DIR/strategies/smart.conf")" "SMART_CONF_VER=33" "SMART_CONF_VER bumped to 33"
+assert_contains "$(grep '^SMART_CONF_VER=' "$REPO_DIR/strategies/smart.conf")" "SMART_CONF_VER=34" "SMART_CONF_VER bumped to 34"
 assert_contains "$(grep '^#@bench-quic' "$REPO_DIR/strategies/smart.conf")" "6-13" "smart.conf defines #@bench-quic including 6-13"
 assert_contains "$(grep '^SMART_UDP=' "$REPO_DIR/strategies/smart.conf")" -- '--in-range=-n15' "SMART_UDP widened to -n15 for full Chrome QUIC 1-RTT window"
 assert_contains "$(grep '^#@tls 61 ' "$REPO_DIR/strategies/smart.conf")" "34:17" "TLS variant 61 adds geneva_c split 34:17"

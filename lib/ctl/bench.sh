@@ -337,7 +337,11 @@ bench_screen_pick() { # <baseline_res> <hosts_file> -> writes up to 2 canary hos
   done < "$hosts"
   if [ -n "$c1" ]; then
     [ -n "$c2" ] || c2="gateway.discord.gg"
-    printf '%s\n%s\n' "$c1" "$c2" > "$out.tmp.$$" && mv -f "$out.tmp.$$" "$out" 2>/dev/null || rm -f "$out.tmp.$$"
+    if printf '%s\n%s\n' "$c1" "$c2" > "$out.tmp.$$" && mv -f "$out.tmp.$$" "$out" 2>/dev/null; then
+      :
+    else
+      rm -f "$out.tmp.$$"
+    fi
   fi
 }
 

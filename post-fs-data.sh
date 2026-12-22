@@ -9,10 +9,10 @@ load_conf >/dev/null 2>&1
 
 # 1. Clean up stale locks, pidfiles and leftover state from unexpected shutdown/reboot
 rm -f "$PIDFILE" "$WD_PIDFILE" "$WN_PIDFILE" "$WL_PIDFILE" "$SK_PIDFILE" \
-      "$STATE_DIR/probe.pid" "$STATE_DIR/probe_app_rule" "$STATE_DIR/rollback_armed" \
+      "$STATE_DIR/probe.pid" "$STATE_DIR/probe_app_rule" "$STATE_DIR/probe_uid0.pids" "$STATE_DIR/probe_uid0.added" "$STATE_DIR/rollback_armed" \
       "$WL_FILE" "$IDLE_FILE" "$NIGHT_FILE" "$HOME_PAUSED_FILE" "$HOME_OVERRIDE_FILE" \
       "$STATE_DIR/sim_slot" "$STATE_DIR/awk_bin" "$STATE_DIR/conf_ok.sig" 2>/dev/null || true
-rm -f "$STATE_DIR"/bench_slot.*.pid "$STATE_DIR"/conf_seen.* 2>/dev/null || true
+rm -f "$STATE_DIR"/bench_slot.*.pid "$STATE_DIR"/conf_seen.* "$STATE_DIR"/smart_bench "$STATE_DIR"/smart_bench.* 2>/dev/null || true
 rm -rf "$STATE_DIR"/*.lock "$FW_RESTORE_DIR"/* 2>/dev/null || true
 rm -f /data/local/tmp/nfqws2* 2>/dev/null || true
 

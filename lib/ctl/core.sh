@@ -219,7 +219,12 @@ cmd_monet_system() {
 # Pre-Android 14 fallback: return style and seed
     for f in "$tmp"/*; do [ -f "$f" ] && cat "$f"; done
     true
-  } > "$cache.tmp.$$" && mv -f "$cache.tmp.$$" "$cache" || rm -f "$cache.tmp.$$"
+  } > "$cache.tmp.$$"
+  if mv -f "$cache.tmp.$$" "$cache"; then
+    :
+  else
+    rm -f "$cache.tmp.$$"
+  fi
   rm -rf "$tmp"
   tail -n +2 "$cache"
 }

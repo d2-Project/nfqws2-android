@@ -115,10 +115,11 @@ module.exports = async function testBuilder(browser, index, stub){
       return {stale:!builder.draft && $('builder-review').hidden && !$('builder-message').textContent,
         scoped:configs.length === 5 && configs.every(text => text.includes('--hostlist-domains=example.org') &&
           !text.includes('user.list') && !text.includes('undefined')),
+        md5Safe:configs.every((text, i) => i === 3 ? !text.includes('tcp_md5') : text.includes('tcp_md5:tcp_nop_del')),
         overlap:configs[3].includes('seqovl=2') && !configs[3].includes('badsum')};
     });
     truthy(checks.stale, 'back discards pending lint results');
-    truthy(checks.scoped && checks.overlap, 'all methods support domain-only mode without corrupting real segments');
+    truthy(checks.scoped && checks.md5Safe && checks.overlap, 'all methods support domain-only mode without corrupting real segments or exhausting TCP options');
     const flow = await page.evaluate(async () => {
       const requests = [];
       const realCtl = ctlx, realRead = ctl, realFetch = probeFetch, realTimer = window.setTimeout;

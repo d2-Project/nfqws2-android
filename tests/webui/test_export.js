@@ -166,8 +166,15 @@ eq(sampleStr.length, blob.size, 'Blob size matches original byte length');
   await sandbox.exportBlobFile(blob, 'backup.tar', 'application/x-tar');
   truthy(mockPickerCalled, 'exportBlobFile uses showSaveFilePicker when share is unavailable');
 
-  // Test fallback to <a download>
+  // Test fallback to <a download> in non-KSU browser
   delete sandbox.window.showSaveFilePicker;
+  delete sandbox.window.ksu;
+  downloadedFiles = [];
+  await sandbox.exportBlobFile(blob, 'backup.tar', 'application/x-tar', '/sdcard/Download/backup.tar');
+  truthy(downloadedFiles.length > 0, 'exportBlobFile falls back to <a download> outside ksu');
+  eq('backup.tar', downloadedFiles[0].download, 'download attribute matches requested filename');
+
+  // Test KSU environment skips duplicate <a download> and uses share-saved
   downloadedFiles = [];
   sandbox.window.ksu = {
     exec: (cmd, arg2, arg3) => {
@@ -178,8 +185,7 @@ eq(sampleStr.length, blob.size, 'Blob size matches original byte length');
     }
   };
   await sandbox.exportBlobFile(blob, 'backup.tar', 'application/x-tar', '/sdcard/Download/backup.tar');
-  truthy(downloadedFiles.length > 0, 'exportBlobFile falls back to <a download>');
-  eq('backup.tar', downloadedFiles[0].download, 'download attribute matches requested filename');
+  eq(0, downloadedFiles.length, 'exportBlobFile skips <a download> when window.ksu handles localFilePath');
   const sendCmd = sharedIntents.find(cmd => cmd.includes('backup.tar'));
   truthy(sendCmd, 'exportBlobFile hands the saved copy to share in ksu environment');
   truthy(sendCmd && (sendCmd.includes('share-saved') || sendCmd.includes('android.intent.action.SEND')), 'share mechanism is invoked');
@@ -208,6 +214,8 @@ eq(sampleStr.length, blob.size, 'Blob size matches original byte length');
   truthy(html.includes('onclick="$(\'backupFile\').click()"'), 'backup-sheet contains button to trigger backupFile');
   truthy(html.includes('onclick="exportLogs()"'), 'logs page contains exportLogs button');
   truthy(html.includes('>Экспорт логов</span>'), 'export button is titled "Экспорт логов"');
+  const logsSrc = fs.readFileSync(LOGS_JS, 'utf8');
+  truthy(/async function clearLogs[\s\S]*?if\(r\.code\)/.test(logsSrc), 'clearLogs checks r.code before reporting success');
 
   // ── i18n completeness ───────────────────────────────────────────────────────
   sect('i18n completeness');
@@ -227,6 +235,9 @@ eq(sampleStr.length, blob.size, 'Blob size matches original byte length');
     'Backup restore confirmation translation'
   );
   truthy(Boolean(EN['Папка не существует или в неё нельзя записать: {0}']), 'Папка не существует или в неё нельзя записать: {0} translation');
+  truthy(Boolean(EN['Не удалось загрузить home_wifi.list']), 'Не удалось загрузить home_wifi.list translation');
+  truthy(Boolean(EN['Ошибка проверки']), 'Ошибка проверки translation');
+  truthy(Boolean(EN['Не удалось очистить журналы']), 'Не удалось очистить журналы translation');
 
   // ── summary ─────────────────────────────────────────────────────────────────
   finish();

@@ -565,7 +565,7 @@ probe_keepalive() { # <curl_path> <host[/path]>
   command -v timeout >/dev/null 2>&1 && to="timeout 25"
   while :; do
 # 2s rate limit between requests (--rate)
-    out=$($to "$bin" -s -k -o /dev/null -o /dev/null $rate -m 8 --connect-timeout 6 -A 'Mozilla/5.0' \
+    out=$($to "$bin" -s -k -o /dev/null $rate -m 8 --connect-timeout 6 -A 'Mozilla/5.0' \
       -w '%{http_code} %{num_connects}\n' "$url" "$url" 2>/dev/null); rc=$?
 # Legacy curl without --rate: execute without delay
     [ "$rc" = 2 ] && [ -n "$rate" ] && { rate=""; continue; }
@@ -643,9 +643,14 @@ _probe_quic_batch() { # <hosts_file> <out_dir>
     idx=$((idx + 1))
   done < "$hosts"
   [ -s "$dir/in" ] || return 0
-  PROBE_QUIC_BATCH=1
+  local qrc=0
   CLASSPATH="$jar" $limit app_process /system/bin com.deathwatcher.QuicProbe \
-    < "$dir/in" > "$dir/out" 2>/dev/null || :
+    < "$dir/in" > "$dir/out" 2>/dev/null || qrc=$?
+  if [ "$qrc" -ne 0 ] && [ ! -s "$dir/out" ]; then
+    PROBE_QUIC_BATCH=0
+    return 0
+  fi
+  PROBE_QUIC_BATCH=1
   while IFS="$(printf '\t')" read -r id verdict detail ms; do
     case "$id" in ''|*[!0-9]*) continue ;; esac
     printf '%s\t%s\t%s\n' "$verdict" "$detail" "$ms" > "$dir/r.$id"
@@ -1960,14 +1965,19 @@ _probe_reap_workers() {
 }
 
 _pid_is_ctl_worker() { # <pid>
-  local pid="$1"
+  local pid="$1" cmd first
   case "$pid" in ''|0|*[!0-9]*) return 1 ;; esac
   kill -0 "$pid" 2>/dev/null || return 1
   if [ -r "/proc/$pid/cmdline" ]; then
-    case "$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)" in
-      *nfqws2-ctl*|*sh*|*bash*|*dash*) ;;
-      *) return 1 ;;
+    cmd=$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)
+    case "$cmd" in
+      *nfqws2-ctl*) return 0 ;;
     esac
+    first="${cmd%% *}"
+    case "$first" in
+      sh|bash|dash|mksh|*/sh|*/bash|*/dash|*/mksh) return 0 ;;
+    esac
+    return 1
   fi
   return 0
 }

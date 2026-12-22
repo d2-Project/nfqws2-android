@@ -207,13 +207,10 @@ async function checkTestDomain(domain){
 
 async function addTestDomainToUser(domain){
   if(!domain) return;
-  try {
-    await withBusy(['add-domain', domain]);
-    toast(t('Домен добавлен в user.list'));
-    await checkTestDomain(domain);
-  } catch(e){
-    toast(t('Не удалось добавить домен'));
-  }
+  const r = await withBusy(['add-domain', domain]);
+  if(r.code){ toast(errText(r, 'Не удалось добавить домен')); return; }
+  toast(t('Домен добавлен в user.list'));
+  await checkTestDomain(domain);
 }
 
 const TEST_TABS = [

@@ -282,7 +282,11 @@ cmd_smart_learn_once() {
   trap - EXIT INT TERM
   cleanup_probe_app_rule
   n=$((${n:-0} + 1)); case "$r" in ok*) ok=$((${ok:-0} + 1)) ;; esac
-  { printf 'n=%s\nok=%s\nlast=%s\nt=%s\n' "$n" "${ok:-0}" "$h" "$(date +%s)" > "$SMART_LEARN_FILE.tmp.$$" && mv -f "$SMART_LEARN_FILE.tmp.$$" "$SMART_LEARN_FILE"; } || rm -f "$SMART_LEARN_FILE.tmp.$$"
+  if printf 'n=%s\nok=%s\nlast=%s\nt=%s\n' "$n" "${ok:-0}" "$h" "$(date +%s)" > "$SMART_LEARN_FILE.tmp.$$" && mv -f "$SMART_LEARN_FILE.tmp.$$" "$SMART_LEARN_FILE"; then
+    :
+  else
+    rm -f "$SMART_LEARN_FILE.tmp.$$"
+  fi
 }
 
 smart_variant_name() { # <slot> <v> -> variant name

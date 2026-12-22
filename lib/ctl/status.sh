@@ -130,7 +130,9 @@ cmd_json_status() {
     command -v detect_stealth_capabilities >/dev/null 2>&1 || . "$MODDIR/lib/system.sh"
     stealth_cap=$(detect_stealth_capabilities 2>/dev/null)
     if printf '%s|%s|%s\n' "$_sc_now" "$_sc_key" "$stealth_cap" > "$_sc_cache.tmp.$$" 2>/dev/null; then
-      mv -f "$_sc_cache.tmp.$$" "$_sc_cache" 2>/dev/null || rm -f "$_sc_cache.tmp.$$"
+      if ! mv -f "$_sc_cache.tmp.$$" "$_sc_cache" 2>/dev/null; then
+        rm -f "$_sc_cache.tmp.$$"
+      fi
     else
       rm -f "$_sc_cache.tmp.$$"
     fi

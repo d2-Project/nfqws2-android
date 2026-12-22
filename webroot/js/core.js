@@ -113,15 +113,17 @@ async function exportBlobFile(blob, filename, mimeType, localFilePath, targetDir
       if(e && e.name === 'AbortError') return false;
     }
   }
-  try {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 2000);
-  } catch(e) {}
+  if(!(localFilePath && typeof window !== 'undefined' && window.ksu)){
+    try {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 2000);
+    } catch(e) {}
+  }
   if(localFilePath && typeof window !== 'undefined' && window.ksu){
     try {
       if(typeof sh === 'function'){
@@ -935,6 +937,9 @@ function navigate(page, slide){
   if(page === currentPage){
     if(!PAGE_META[page].child) scroller.scrollTo({top: 0, behavior: (typeof isAnimationsDisabled === 'function' && isAnimationsDisabled()) ? 'auto' : 'smooth'});
     return;
+  }
+  if(currentPage === 'diag' && typeof xrayLiveTimer !== 'undefined' && xrayLiveTimer){
+    clearTimeout(xrayLiveTimer); xrayLiveTimer = null;
   }
   if(currentPage === 'bench'){
     if(typeof stopTest === 'function' && typeof testRunning !== 'undefined' && testRunning) stopTest();

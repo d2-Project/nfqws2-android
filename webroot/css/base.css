@@ -5,11 +5,6 @@
   /* Type */
   --md-font: 'Roboto', system-ui, -apple-system, 'Segoe UI', 'Noto Sans', sans-serif;
   --md-font-code: 'Roboto Mono', ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
-  --ts-display-large: 57px;   --lh-display-large: 64px;
-  --ts-display-medium: 45px;  --lh-display-medium: 52px;
-  --ts-display-small: 36px;   --lh-display-small: 44px;
-  --ts-headline-large: 32px;  --lh-headline-large: 40px;
-  --ts-headline-medium: 28px; --lh-headline-medium: 36px;
   --ts-headline-small: 24px;  --lh-headline-small: 32px;
   --ts-title-large: 22px;     --lh-title-large: 28px;
   --ts-title-medium: 16px;    --lh-title-medium: 24px;
@@ -21,11 +16,9 @@
   --ts-label-medium: 12px;    --lh-label-medium: 16px;
   --ts-label-small: 12px;     --lh-label-small: 16px;
   /* M3 tracking */
-  --tr-display-large: -.25px; --tr-display-medium: 0px;   --tr-display-small: 0px;
-  --tr-headline-large: 0px;   --tr-headline-medium: 0px;  --tr-headline-small: 0px;
-  --tr-title-large: 0px;      --tr-title-medium: .15px;   --tr-title-small: .1px;
+  --tr-title-small: .1px;
   --tr-body-large: .5px;      --tr-body-medium: .25px;    --tr-body-small: .4px;
-  --tr-label-large: .1px;     --tr-label-medium: .5px;    --tr-label-small: .5px;
+  --tr-label-large: .1px;     --tr-label-medium: .5px;
   /* Emphasized weights M3 Expressive */
   --w-regular: 400; --w-medium: 500; --w-emph: 600; --w-bold: 700;
 

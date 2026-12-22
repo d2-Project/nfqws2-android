@@ -153,6 +153,8 @@ lint_config() { # <conffile>
           step_seqovl = ""
           step_badsum = 0
           step_badseq = 0
+          step_md5 = 0
+          step_nop_del = 0
           nk = split(inst, kv, ":")
           for (j = 2; j <= nk; j++) {
             key = kv[j]; sub(/=.*/, "", key)
@@ -161,6 +163,8 @@ lint_config() { # <conffile>
             if (key == "seqovl") step_seqovl = val
             if (key == "badsum") step_badsum = 1
             if (key == "badseq") step_badseq = 1
+            if (key == "tcp_md5") step_md5 = 1
+            if (key == "tcp_nop_del") step_nop_del = 1
             if (key == "fool") {
               if (!(val in funcs)) err(fn, "fool=" val ": такой lua-функции нет — fool это имя функции маскировки, а не вид маскировки")
             } else if (key == "blob") {
@@ -193,6 +197,8 @@ lint_config() { # <conffile>
           }
           if (fn == "multisplit" && (step_badsum || step_badseq))
             warn(fn, "badsum/badseq на multisplit ломает оригинальные данные TCP: используйте fakedsplit или fake")
+          if (step_md5 && !step_nop_del)
+            err(fn, "tcp_md5 без tcp_nop_del: на Android не хватает бюджета 40 Б опций TCP — добавьте :tcp_nop_del")
           if (nfuncs > 0 && !(fn in funcs)) err(fn, "нет lua-функции «" fn "» среди подключённых через --lua-init")
         }
         if (tok ~ /^--lua-desync=(circular|learn)/) porch = 1
@@ -222,10 +228,14 @@ cmd_lint() {
 # Scan mangle tables on IPv4/IPv6 for third-party NFQUEUE jumps/queues that
 # intercept traffic before nfqws2 or collide on NFQUEUE_NUM (-EBUSY).
 check_nfq_rivals() {
-  local c ours moddir found="" lines line fam ch q mod mprop mname md sfiles lvl tmp_s
+  local c ours moddir found="" checked=0 lines line fam ch q mod mprop mname md sfiles lvl tmp_dir tmp_s
   ours=" $IPT_GROUP_POST $IPT_GROUP_PRE $IPT_GROUP_FWD $IPT_GROUP_QOUT $IPT_GROUP_QIN $BENCH_CHAIN_OUT $BENCH_CHAIN_IN "
   moddir="${NFQWS_MODULES_DIR:-/data/adb/modules}"
-  tmp_s="${TMPDIR:-/tmp}/nfqws_rivals.$$"
+  tmp_dir="${STATE_DIR:-}"
+  if [ -z "$tmp_dir" ] || ! mkdir -p "$tmp_dir" 2>/dev/null || [ ! -w "$tmp_dir" ]; then
+    tmp_dir="${TMPDIR:-/tmp}"
+  fi
+  tmp_s="$tmp_dir/nfqws_rivals.$$"
   for c in iptables ip6tables; do
     if [ "$c" = "ip6tables" ] && ! command -v ip6tables >/dev/null 2>&1; then
       continue
@@ -236,6 +246,7 @@ check_nfq_rivals() {
       rm -f "$tmp_s"
       continue
     fi
+    checked=1
     lines=$(awk -v ours="$ours" '
       /^-A / && /-j NFQUEUE([[:space:]]|$)/ {
         ch = $2
@@ -295,7 +306,9 @@ $lines
 EOF
   done
   rm -f "$tmp_s"
-  if [ -z "$found" ]; then
+  if [ "$checked" = "0" ]; then
+    row warn nfq_rival "$(M 'не удалось проверить конфликтующие NFQUEUE-правила' 'failed to scan for conflicting NFQUEUE rules')"
+  elif [ -z "$found" ]; then
     row ok nfq_rival "$(M 'конфликтующих NFQUEUE-правил не обнаружено' 'no conflicting NFQUEUE rules found')"
   fi
 }

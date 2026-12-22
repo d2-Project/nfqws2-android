@@ -44,6 +44,7 @@ const sandbox = {
   jsArg: v => JSON.stringify(String(v == null ? '' : v)),
   onLongPress: () => {},
   document: {
+    addEventListener: (ev, fn) => { (sandbox._docListeners = sandbox._docListeners || {})[ev] = fn; },
     querySelectorAll: () => [],
     createElement: () => ({ select: () => {}, appendChild: () => {} }),
     body: { appendChild: () => {}, removeChild: () => {} }
@@ -755,6 +756,52 @@ eq('Выбрано 2: alt, exp', sandbox.$('bench-select-summary').textContent, 
   truthy(vm.runInContext('xrayLive', sandbox) === true, 'xraySetLive starts live polling');
   sandbox.xraySetLive(false);
   truthy(vm.runInContext('xrayLive', sandbox) === false, 'xraySetLive stops live polling');
+
+  // X-Ray live polling stops rescheduling off the diag page or while hidden
+  let xrayTimers = 0;
+  let xrayCleared = 0;
+  const origSetTimeout = sandbox.setTimeout;
+  const origClearTimeout = sandbox.clearTimeout;
+  sandbox.setTimeout = () => (++xrayTimers, 100 + xrayTimers);
+  sandbox.clearTimeout = () => { xrayCleared++; };
+
+  sandbox.currentPage = 'status';
+  sandbox.document.hidden = false;
+  sandbox.xraySetLive(true);
+  await new Promise(r => setImmediate(r));
+  eq(0, xrayTimers, 'xrayLiveTick does not reschedule off diag page');
+
+  sandbox.currentPage = 'diag';
+  sandbox.document.hidden = true;
+  await sandbox.xrayLiveTick();
+  eq(0, xrayTimers, 'xrayLiveTick does not reschedule while document is hidden');
+
+  sandbox.document.hidden = false;
+  await sandbox.xrayLiveTick();
+  eq(1, xrayTimers, 'xrayLiveTick reschedules on visible diag page');
+  truthy(vm.runInContext('xrayLiveTimer !== null', sandbox), 'xrayLiveTimer is set while polling on diag');
+
+  // visibilitychange pauses on hide and resumes on show
+  sandbox.document.hidden = true;
+  sandbox._docListeners.visibilitychange();
+  truthy(xrayCleared > 0 && vm.runInContext('xrayLiveTimer === null', sandbox), 'visibilitychange clears xrayLiveTimer when hidden');
+  sandbox.document.hidden = false;
+  sandbox._docListeners.visibilitychange();
+  await new Promise(r => setImmediate(r));
+  eq(2, xrayTimers, 'visibilitychange resumes xrayLiveTick when visible on diag');
+
+  sandbox.xraySetLive(false);
+  sandbox.setTimeout = origSetTimeout;
+  sandbox.clearTimeout = origClearTimeout;
+
+  // addTestDomainToUser checks r.code instead of relying on try/catch
+  let lastDomainToast = '';
+  const origToast = sandbox.toast;
+  sandbox.toast = msg => { lastDomainToast = msg; };
+  sandbox.withBusy = async () => ({ code: 1, err: 'add failed' });
+  await sandbox.addTestDomainToUser('blocked.example');
+  eq('add failed', lastDomainToast, 'addTestDomainToUser surfaces backend error from r.code');
+  sandbox.toast = origToast;
 
   finish();
 })().catch(e => {

@@ -29,7 +29,7 @@ function builderHosts(text){
 }
 function builderTcp(p, target){
   const flags = [p.ttl === 'auto' ? 'ip_autottl=-2,3-20:ip6_autottl=-2,3-20' : 'ip_ttl=' + p.ttl + ':ip6_ttl=' + p.ttl,
-    p.seq && 'tcp_seq=-10000', p.sum && 'badsum', p.md5 && 'tcp_md5',
+    p.seq && 'tcp_seq=-10000', p.sum && 'badsum', p.md5 && 'tcp_md5:tcp_nop_del',
     p.ack && 'tcp_ack=-66000', p.repeat && 'repeats=6'].filter(Boolean).join(':');
   function steps(tls){
     const pos = !tls && p.pos === 'sniext+1' ? 'midsld' : p.pos;

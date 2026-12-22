@@ -76,7 +76,8 @@ async function exportLogs(){
 async function clearLogs(){
   if(!await mdConfirm(t('Очистить журналы?'), t('service.log, nfqws2.log, отладочный и журнал автообучения будут обнулены.'),
     {ok: t('Очистить'), danger: true})) return;
-  await withBusy(['clear-logs']);
+  const r = await withBusy(['clear-logs']);
+  if(r.code){ toast(errText(r, 'Не удалось очистить журналы')); return; }
   toast(t('Журналы очищены'));
   loadLog();
 }

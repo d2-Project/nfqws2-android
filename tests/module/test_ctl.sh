@@ -288,6 +288,11 @@ ctl strategy-create-b64 my-test "$(b64 "$(printf '%s' "$builder_conf" | sed 's/m
 assert_rc 1 "$ctl_rc" "builder rejects lint errors before publishing"
 assert_contains "$ctl_out" "fake без blob" "preview explains the Lua lint error"
 assert_no_file "$builder_file" "invalid input left no strategy"
+ctl strategy-lint-b64 my-test "$(b64 "$(printf '%s' "$builder_conf" | sed 's/multisplit:pos=2/hostfakesplit:tcp_md5/')")"
+assert_rc 1 "$ctl_rc" "lint rejects tcp_md5 without tcp_nop_del"
+assert_contains "$ctl_out" "tcp_md5" "lint explains missing tcp_nop_del"
+ctl strategy-lint-b64 my-test "$(b64 "$(printf '%s' "$builder_conf" | sed 's/multisplit:pos=2/hostfakesplit:tcp_md5:tcp_nop_del/')")"
+assert_rc 0 "$ctl_rc" "lint accepts tcp_md5 paired with tcp_nop_del"
 MOCK_NFQWS_DRY_RUN_FAIL=1; export MOCK_NFQWS_DRY_RUN_FAIL
 ctl strategy-create-b64 my-test "$builder_body"
 assert_rc 1 "$ctl_rc" "builder requires a successful daemon dry-run"
@@ -2833,5 +2838,76 @@ assert_not_contains "$_doc_wl" "выключен вместе с контрол�
 assert_not_contains "$_doc_wl" "off together with the watchdog" "cmd_doctor EN string respects WL_PAUSE=1 for netwatch"
 rm -f "$SANDBOX/doc.out"
 load_conf >/dev/null 2>&1
+
+# 6. v3.4.0 review regressions
+section "v3.4.0 review regressions"
+
+# check_nfq_rivals must warn instead of reporting ok when mangle dump fails
+_rv_old_state="$STATE_DIR"
+_rv_old_tmp="${TMPDIR:-}"
+_rv_had_tmp="${TMPDIR+1}"
+: > "$SANDBOX/not_a_dir"
+STATE_DIR="$SANDBOX/not_a_dir"
+TMPDIR="$SANDBOX/no_such_tmp_dir"
+check_nfq_rivals > "$SANDBOX/rivals.out" 2>/dev/null
+STATE_DIR="$_rv_old_state"
+if [ -n "$_rv_had_tmp" ]; then
+  TMPDIR="$_rv_old_tmp"
+else
+  unset TMPDIR
+fi
+assert_contains "$(cat "$SANDBOX/rivals.out")" "$(printf 'warn\tnfq_rival\t')" "check_nfq_rivals warns when iptables scan cannot write temp file"
+assert_not_contains "$(cat "$SANDBOX/rivals.out")" "$(printf 'ok\tnfq_rival\t')" "check_nfq_rivals does not report false ok when scan fails"
+rm -f "$SANDBOX/rivals.out" "$SANDBOX/not_a_dir"
+
+# _probe_quic_batch leaves PROBE_QUIC_BATCH=0 when app_process fails with empty output
+. "$MODDIR/lib/ctl/probe.sh"
+_qb_dir="$SANDBOX/quic_batch_test"
+_qb_bin="$SANDBOX/quic_mock_bin"
+_qb_jar="$MODDIR/bin/pkglist.jar"
+_qb_had_jar=0
+[ -f "$_qb_jar" ] && { cp -f "$_qb_jar" "$SANDBOX/pkglist.jar.bak"; _qb_had_jar=1; }
+mkdir -p "$_qb_dir" "$_qb_bin"
+printf 'example.com\n' > "$_qb_dir/hosts"
+printf 'dummy\n' > "$_qb_jar"
+printf '#!/bin/sh\nexit 1\n' > "$_qb_bin/app_process"
+chmod +x "$_qb_bin/app_process"
+_qb_old_path="$PATH"
+PATH="$_qb_bin:$PATH"
+PROBE_QUIC_BATCH=1
+_probe_quic_batch "$_qb_dir/hosts" "$_qb_dir"
+PATH="$_qb_old_path"
+assert_eq "0" "$PROBE_QUIC_BATCH" "_probe_quic_batch keeps batch disabled when app_process fails with empty output"
+assert_eq "skip no_java" "$(_probe_quic_result "$_qb_dir" 0 example.com)" "_probe_quic_result reports skip no_java after failed batch"
+if [ "$_qb_had_jar" = "1" ]; then
+  mv -f "$SANDBOX/pkglist.jar.bak" "$_qb_jar"
+else
+  rm -f "$_qb_jar"
+fi
+rm -rf "$_qb_dir" "$_qb_bin"
+
+# _pid_is_ctl_worker rejects invalid PIDs and non-shell processes
+_pid_is_ctl_worker ""
+assert_rc 1 $? "_pid_is_ctl_worker rejects empty PID"
+_pid_is_ctl_worker "0"
+assert_rc 1 $? "_pid_is_ctl_worker rejects PID 0"
+_pid_is_ctl_worker "abc"
+assert_rc 1 $? "_pid_is_ctl_worker rejects non-numeric PID"
+_pid_is_ctl_worker "$$"
+assert_rc 0 $? "_pid_is_ctl_worker accepts current shell PID"
+sleep 10 &
+_nw_pid=$!
+if [ -r "/proc/$_nw_pid/cmdline" ]; then
+  _pid_is_ctl_worker "$_nw_pid"
+  assert_rc 1 $? "_pid_is_ctl_worker rejects non-shell worker process"
+fi
+kill "$_nw_pid" 2>/dev/null || true
+wait "$_nw_pid" 2>/dev/null || true
+
+# cmd_backup_restore_b64 rejects invalid base64 without leaving temp archive
+. "$MODDIR/lib/ctl/logs.sh"
+cmd_backup_restore_b64 '!!!not-base64!!!' > /dev/null 2>&1
+assert_rc 1 $? "cmd_backup_restore_b64 rejects malformed base64 input"
+assert_no_file "$STATE_DIR/restore.$$.tar" "cmd_backup_restore_b64 removes temp archive on decode failure"
 
 harness_finish

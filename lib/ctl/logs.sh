@@ -303,7 +303,7 @@ _apply_restored_backup() { # <tmp dir>
   [ -f "$tmp/apps.list" ] && cp -f "$tmp/apps.list" "$CONFDIR/apps.list"
   [ -f "$tmp/home_wifi.list" ] && cp -f "$tmp/home_wifi.list" "$HOME_FILE"
   for f in "$tmp"/strategies/*.conf; do [ -f "$f" ] && strategy_name_ok "${f##*/}" && _restore_conf_ok "$f" && validate_strategy_blob_references "$f" >/dev/null 2>&1 && cp -f "$f" "$USER_STRATEGIES_DIR/"; done
-  for f in "$tmp"/imports/*.conf; do [ -f "$f" ] && strategy_name_ok "${f##*/}" && _restore_conf_ok "$f" && cp -f "$f" "$IMPORTS_DIR/"; done
+  for f in "$tmp"/imports/*.conf; do [ -f "$f" ] && strategy_name_ok "${f##*/}" && _restore_conf_ok "$f" && validate_strategy_blob_references "$f" >/dev/null 2>&1 && cp -f "$f" "$IMPORTS_DIR/"; done
   if [ -f "$tmp/active_strategy" ]; then
     as=$(head -n 1 "$tmp/active_strategy" 2>/dev/null | tr -d '\r\n')
     if [ "$as" != "default" ]; then
@@ -367,6 +367,10 @@ cmd_backup_restore_b64() { # <base64 tar data> -> stdout: ui.json in base64 (if 
   local arc="$STATE_DIR/restore.$$.tar"
   [ -n "$1" ] || { echo "Пустые данные архива" >&2; return 1; }
   rm -f "$arc"
-  b64d "$1" > "$arc" 2>/dev/null
+  if ! b64d "$1" > "$arc" 2>/dev/null; then
+    rm -f "$arc"
+    echo "$(M 'Некорректные данные архива (base64)' 'Invalid archive data (base64)')" >&2
+    return 1
+  fi
   _restore_from_archive "$arc"
 }

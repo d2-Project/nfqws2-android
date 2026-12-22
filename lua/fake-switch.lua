@@ -65,12 +65,17 @@ function fake_switch(ctx, desync)
     end
 
     -- без blob для fakedsplit
-    desync.arg = {
-        pattern = pattern,
-        repeats = repeats,
-        tcp_ts = tcp_ts,
-        ip_id = ip_id
-    }
+    local split_arg = {}
+    for k, v in pairs(old_arg) do
+        if k ~= "blob" and k ~= "mode" and k ~= "max_repeats" then
+            split_arg[k] = v
+        end
+    end
+    split_arg.pattern = pattern
+    split_arg.repeats = repeats
+    split_arg.tcp_ts = tcp_ts
+    split_arg.ip_id = ip_id
+    desync.arg = split_arg
     local v_split = fakedsplit(ctx, desync)
 
     desync.arg = old_arg

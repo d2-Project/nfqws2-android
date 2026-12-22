@@ -335,6 +335,10 @@ echo "12347" > "$WN_PIDFILE"
 echo "12348" > "$WL_PIDFILE"
 echo "12349" > "$SK_PIDFILE"
 echo "12350" > "$STATE_DIR/probe.pid"
+echo "12351" > "$STATE_DIR/probe_uid0.pids"
+echo "1" > "$STATE_DIR/probe_uid0.added"
+echo "1" > "$STATE_DIR/smart_bench"
+echo "1" > "$STATE_DIR/smart_bench.0"
 sh "$MODDIR/post-fs-data.sh" >/dev/null 2>&1
 [ ! -d "$STATE_DIR/service.lock" ] && [ ! -d "$STATE_DIR/home.lock" ]
 assert_rc 0 $? "post-fs-data removes stale lock directories"
@@ -344,6 +348,10 @@ assert_no_file "$WN_PIDFILE" "post-fs-data cleans stale netwatch pidfile"
 assert_no_file "$WL_PIDFILE" "post-fs-data cleans stale wlwatch pidfile"
 assert_no_file "$SK_PIDFILE" "post-fs-data cleans stale smartkill pidfile"
 assert_no_file "$STATE_DIR/probe.pid" "post-fs-data cleans stale probe pidfile"
+assert_no_file "$STATE_DIR/probe_uid0.pids" "post-fs-data cleans stale probe_uid0.pids"
+assert_no_file "$STATE_DIR/probe_uid0.added" "post-fs-data cleans stale probe_uid0.added"
+assert_no_file "$STATE_DIR/smart_bench" "post-fs-data cleans stale smart_bench"
+assert_no_file "$STATE_DIR/smart_bench.0" "post-fs-data cleans stale smart_bench.0"
 
 section "protect_process"
 
