@@ -133,10 +133,10 @@
       "repo": "RixyPow/netzapret",
       "branch": "master",
       "track": "commits",
-      "ref": "1a3ebb86adb3f042ca3d5a83d6a18d7c9c8111d8",
-      "label": "v1.13.2 (21.12)",
-      "date": "2026-12-21T23:15:21Z",
-      "use": "Пять подсетей Roblox покрыты ipset.list, адреса Fortnite входят в awsglobalaccelerator.com и amazonaws.com. В v1.13.1–v1.13.2 (1a3ebb86a) — пул портов sing-box, координация ручного/фонового замеров, автоснятие пинов hosts (hosts не используется в модуле) и проверка updates.discord.com (уже покрыто discord.com в lists/user.list). Ограничитель RST в video.lua относится к отсутствующему в модуле nz_first2."
+      "ref": "aa8bad585b2e9de2eb4ea0f3646e564c41d26e19",
+      "label": "v1.13.2+ (23.12)",
+      "date": "2026-12-23T16:45:49Z",
+      "use": "Пять подсетей Roblox покрыты ipset.list, адреса Fortnite входят в awsglobalaccelerator.com и amazonaws.com. В v1.13.1–v1.13.2 (1a3ebb86a) — пул портов sing-box, координация ручного/фонового замеров, автоснятие пинов hosts (не используется в модуле) и проверка updates.discord.com (покрыто discord.com в lists/user.list). В aa8bad585 (23.12) — диагностика Windows-отчётов (WPF/DirectWrite, WSAEADDRNOTAVAIL/10049, секции маршрутов DNS и DoH/NRPT в network.txt) и повтор Process.Start при Win32-блокировке файла антивирусом (коды 5/32/33); к Android NFQUEUE не относится."
     },
     {
       "id": "dpi-detector",
@@ -166,10 +166,10 @@
       "repo": "necronicle/z2k",
       "branch": "z2k-enhanced",
       "track": "commits",
-      "ref": "ad3c2b220ccbe31dd21f272b216c66b6e03a5282",
-      "label": "p-89.14 (22.12)",
-      "date": "2026-12-22T14:22:43Z",
-      "use": "Профиль z2k использует TCP из strats_new2.txt, QUIC из quic_strats.ini и Discord из lib/config_official.sh. Из z2k-modern-core.lua перенесены ключи для circular и z2k_voice_fake. В p-89.14 (22.12) из очереди роутера исключены локальные UDP-порты Minecraft Bedrock 19132–19133: в нашем UDP_PORTS эти порты и так не входят."
+      "ref": "e72b90aa4572b78b095099240407039be2eaaa9e",
+      "label": "p-89.15 (23.12)",
+      "date": "2026-12-23T13:33:01Z",
+      "use": "Профиль z2k использует TCP из strats_new2.txt, QUIC из quic_strats.ini и Discord из lib/config_official.sh. Из z2k-modern-core.lua перенесены ключи для circular и z2k_voice_fake. В p-89.14–p-89.15 (22–23.12) из очереди роутера исключены локальные UDP-порты Minecraft Bedrock 19132–19133 и UDP 4500 в обоих направлениях IPv4/IPv6 (из Z2K_VOICE_PORTS и z2k_wan_queue): в defaults/nfqws2.conf и strategies/z2k.conf этих портов нет, а в fake_disorder.conf и z2r_rocket.conf UDP 4500 оставлен намеренно под ipset_warp.list."
     }
   ]
 }

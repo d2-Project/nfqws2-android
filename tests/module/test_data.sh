@@ -602,10 +602,10 @@ tachyon 2765c43e3a50aa868ab7bcda9cc026248508c4ae
 bindhosts v2.1.5
 nfqws2-keenetic-selector f4951029fbbadbb169e178268e937dae75fabc7f
 nfqws-menu-openwrt 6f51b9b9799eafa6ca2492ac8e22a7b1817b64de
-netzapret 1a3ebb86adb3f042ca3d5a83d6a18d7c9c8111d8
+netzapret aa8bad585b2e9de2eb4ea0f3646e564c41d26e19
 dpi-detector 1f7a2c1c1555c6347fb4535a5425a9a5c463382d
 kinlay0 3b7ece9a067fed22957aad861d00b3048fc0a0f3
-z2k ad3c2b220ccbe31dd21f272b216c66b6e03a5282
+z2k e72b90aa4572b78b095099240407039be2eaaa9e
 UPSTREAM_REFS
 
 exp14=$(cat "$REPO_DIR/strategies/exp14.conf")
