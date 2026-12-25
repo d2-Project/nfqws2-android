@@ -399,10 +399,10 @@ async function openStealthSheet(){
 
   if(mode === 'susfs'){
     modeTitle = 'SuSFS ' + (detail ? '(' + detail + ')' : '');
-    modeDesc = t('Ядро с поддержкой SuSFS автоматически скрывает каталог модуля (/data/adb/modules/nfqws2-android), размонтирует обёртки /system/bin и подменяет метаданные kstat для изолированных приложений.');
+    modeDesc = t('SuSFS скрывает каталог модуля, размонтирует /system/bin и подменяет kstat.');
   } else if(mode === 'ksud'){
     modeTitle = 'KernelSU (ksud kernel umount)';
-    modeDesc = t('Ядро KernelSU 22106+ через ksud выполняет автоматическое размонтирование /system/bin и каталогов модуля из пространств имён изолированных приложений.');
+    modeDesc = t('KernelSU 22106+ (ksud) размонтирует /system/bin и каталог модуля для изолированных приложений.');
   } else if(mode === 'denylist'){
     modeTitle = 'Denylist ' + (detail ? '(' + detail + ')' : '');
     modeDesc = t('Обнаружен активный обработчик списка Denylist ({0}), выполняющий скрытие модулей из процессов с проверкой рут-доступа.', detail || t('перехватчик'));

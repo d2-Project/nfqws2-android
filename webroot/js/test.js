@@ -258,27 +258,31 @@ function testInit(){
   refreshNetInfo();
 }
 
-function selectTestTab(tab){
-  const tabItem = TEST_TABS.find(x => x[0] === tab) || TEST_TABS[0];
-  currentTestTab = tabItem[0];
-  const lbl = $('test-tab-label');
-  if(lbl) lbl.textContent = t(tabItem[1]);
-
+function syncTestSectionVisibility(){
   const showWeb = currentTestTab === 'all' || currentTestTab === 'web' || currentTestTab === 'ru';
-  const showTcp = currentTestTab === 'all' || currentTestTab === 'tcp16';
+  const showTcp = (currentTestTab === 'all' || currentTestTab === 'tcp16') && Object.keys(tcp16Results).length > 0;
   /* The white-SNI search is the one section that is not part of "all": it runs
      until it finds a name or exhausts the pool, so it would dominate a sweep.
      Its section is therefore tied to its own tab alone — visible and empty
      everywhere else would read as a broken run. */
-  const showWl = currentTestTab === 'whitelist';
-  const showDns = currentTestTab === 'all' || currentTestTab === 'dns';
-  const showTg = currentTestTab === 'all' || currentTestTab === 'tg';
+  const showWl = currentTestTab === 'whitelist' && (Object.keys(wlResults).length > 0 || !!wlSum);
+  const showDns = (currentTestTab === 'all' || currentTestTab === 'dns') && Object.keys(dnsResults).length > 0;
+  const showTg = (currentTestTab === 'all' || currentTestTab === 'tg') && (Object.keys(tgResults).length > 0 || !!tgMedia);
 
   if($('test-sec-web')) $('test-sec-web').hidden = !showWeb;
   if($('test-sec-tcp16')) $('test-sec-tcp16').hidden = !showTcp;
   if($('test-sec-wl')) $('test-sec-wl').hidden = !showWl;
   if($('test-sec-dns')) $('test-sec-dns').hidden = !showDns;
   if($('test-sec-tg')) $('test-sec-tg').hidden = !showTg;
+}
+
+function selectTestTab(tab){
+  const tabItem = TEST_TABS.find(x => x[0] === tab) || TEST_TABS[0];
+  currentTestTab = tabItem[0];
+  const lbl = $('test-tab-label');
+  if(lbl) lbl.textContent = t(tabItem[1]);
+
+  syncTestSectionVisibility();
   /* The verdict card belongs to the tab: the DNS tab must not keep showing a
      strategy autoselection left over from another one. */
   renderRecommendation();
@@ -630,6 +634,7 @@ function resetTestResults(){
   if(recEl){ recEl.hidden = true; recEl.innerHTML = ''; }
   const quicEl = $('test-quic-status');
   if(quicEl){ quicEl.hidden = true; quicEl.innerHTML = ''; }
+  syncTestSectionVisibility();
 }
 
 let testRunToken = 0;
@@ -776,6 +781,7 @@ async function runTest(){
     } else if(p[0] === 'T16') {
       const idx = p[1], provider = p[2], ip = p[3], port = p[4], st = p[5], detail = p[6];
       tcp16Results[idx] = {provider, ip, port, status: st, detail};
+      syncTestSectionVisibility();
       const existing = $('tcprow' + idx);
       const rowHtml = renderTcp16Row(idx, provider, ip, port, st, detail);
       if(existing) existing.outerHTML = rowHtml;
@@ -783,16 +789,19 @@ async function runTest(){
     } else if(p[0] === 'T16_DL') {
       const idx = 'dl', provider = 'Download_Stream_(CF)', ip = 'speed.cloudflare.com', port = '443', st = p[1], detail = p[2];
       tcp16Results[idx] = {provider, ip, port, status: st, detail};
+      syncTestSectionVisibility();
       const existing = $('tcprow' + idx);
       const rowHtml = renderTcp16Row(idx, provider, ip, port, st, detail);
       if(existing) existing.outerHTML = rowHtml;
       else if($('test-tcp16-list')) $('test-tcp16-list').insertAdjacentHTML('beforeend', rowHtml);
     } else if(p[0] === 'WL_SUM') {
       wlSum = { total: +p[1] || 0, blocked: +p[2] || 0, ok: +p[3] || 0 };
+      syncTestSectionVisibility();
       renderWlSummary();
     } else if(p[0] === 'WL') {
       const idx = p[1], as = p[2], provider = p[3], ip = p[4], st = p[5], detail = p[6];
       wlResults[idx] = {as, provider, ip, status: st, detail};
+      syncTestSectionVisibility();
       const existing = $('wlrow' + idx);
       const rowHtml = renderWlRow(idx, as, provider, ip, st, detail);
       if(existing) existing.outerHTML = rowHtml;
@@ -800,6 +809,7 @@ async function runTest(){
     } else if(p[0] === 'TG') {
       const idx = p[1], name = p[2], ip = p[3], st = p[4], detail = p[5];
       tgResults[idx] = {name, ip, status: st, detail:st === 'ok' ? parseInt(detail, 10) : detail};
+      syncTestSectionVisibility();
       const existing = $('tgrow' + idx);
       const rowHtml = renderTgRow(idx, name, ip, st, detail);
       if(existing) existing.outerHTML = rowHtml;
@@ -808,6 +818,7 @@ async function runTest(){
       tgAffinity = p[3] === 'primary_media' ? {name:p[1], latency:p[4]} : null;
     } else if(p[0] === 'TG_MEDIA') {
       tgMedia = {status:p[1], speed:p[2]};
+      syncTestSectionVisibility();
       if($('test-tg-list')) $('test-tg-list').insertAdjacentHTML('beforeend', renderTgMediaRow(p[1], p[2]));
     } else if(p[0] === 'DNS_TRUTH') {
       dnsTruth = { measured: p[1] === 'measured', partial: p[1] === 'partial', n: +p[2] || 0 };
@@ -818,6 +829,7 @@ async function runTest(){
     } else if(p[0] === 'DNS') {
       const idx = p[1], name = p[2], ip = p[3], udp = p[4], doh = p[5], dot = p[6], subst = p[7], detail = p[8];
       dnsResults[idx] = {name, ip, udp, doh, dot, subst, detail, counts:dnsCountsByIndex[idx], replies:dotByIndex[idx]};
+      syncTestSectionVisibility();
       const existing = $('dnsrow' + idx);
       const rowHtml = renderDnsRow(idx, name, ip, udp, doh, dot, subst, detail, dnsCountsByIndex[idx], dotByIndex[idx]);
       if(existing) existing.outerHTML = rowHtml;
@@ -1121,9 +1133,10 @@ function renderDnsVerdict(el){
     title = t('Ответы DNS совпадают');
     reason = t('Ответы проверенных UDP-резолверов совпали с эталоном.');
   }
+  const pillCls = cls === 'err' ? 'bad' : cls;
   let html = '<div class="subhead-row mt-0">' +
     '<span class="subhead plain">' + esc(t('Проверка DNS и перехват')) + '</span>' +
-    '<span class="pill tonal badge ' + cls + '">' + esc(title) + '</span>' +
+    '<span class="pill ' + pillCls + '">' + esc(title) + '</span>' +
   '</div>' +
   '<div class="t-body-medium' + (cls === 'ok' ? '' : ' helper ' + cls) + '">' + esc(reason) + '</div>';
   if((udp || doh || dot) && (subst || mitm || cert)){
@@ -1189,9 +1202,10 @@ function renderWlVerdict(el){
     title = t('Ни одно имя не прошло');
     reason = t('Пул кандидатов исчерпан. Добавьте имена в lists/whitelist_sni.list и повторите проверку.');
   }
+  const pillCls = cls === 'err' ? 'bad' : cls;
   let html = '<div class="subhead-row mt-0">' +
     '<span class="subhead plain">' + esc(t('Подбор белого SNI')) + '</span>' +
-    '<span class="pill tonal badge">' + esc(title) + '</span>' +
+    '<span class="pill ' + pillCls + '">' + esc(title) + '</span>' +
   '</div>' +
   '<div class="t-body-medium">' + esc(reason) + '</div>';
   if(cls !== 'ok'){
@@ -1274,7 +1288,7 @@ function renderRecommendation(){
 
   let html = '<div class="subhead-row mt-0">' +
     '<span class="subhead plain">' + esc(rec.inconclusive ? t('Результат проверки') : t('Автоподбор стратегии')) + '</span>' +
-    '<span class="pill tonal badge">' + esc(rec.title) + '</span>' +
+    '<span class="pill tonal">' + esc(rec.title) + '</span>' +
   '</div>' +
   '<div class="t-body-medium">' + esc(rec.reason) + '</div>';
 
@@ -1379,7 +1393,7 @@ function renderQuicIndicator(){
 
   let html = '<div class="subhead-row mt-0">' +
     '<span class="subhead plain">' + esc(t('Диагностика QUIC & TLS')) + '</span>' +
-    '<span class="pill tonal badge ' + quicBadgeClass + '">' + esc(quicBadgeText) + '</span>' +
+    '<span class="pill ' + quicBadgeClass + '">' + esc(quicBadgeText) + '</span>' +
   '</div>';
 
   if(descText){
@@ -1642,7 +1656,7 @@ function dcRender(q, st, done){
   // Second request over same keep-alive connection (browser/app behavior)
   if(st.keep === 'ok') rows.push(dcRow('refresh', t('Повторный запрос'), t('Проходит по тому же соединению'), 'ok'));
   else if(st.keep === 'stall') rows.push(dcRow('refresh', t('Повторный запрос'),
-    t('Зависает: первый запрос отвечает, следующий по тому же соединению — нет. Соединение замораживается после первого обмена — приложения покажут ошибку со второго запроса'), 'bad'));
+    t('Зависает на втором запросе по тому же соединению.'), 'bad'));
   else if(n === 3 && ok.length && !done) rows.push(dcRow('refresh', t('Повторный запрос'), t('Проверяю…')));
   if(rows.length) out.push('<div class="list">' + rows.join('') + '</div>');
   if(done && st.mode){
@@ -1820,7 +1834,7 @@ function dcRenderStability(){
   let html = '<div class="card outlined">' +
     '<div class="subhead-row mt-0">' +
       '<span class="subhead plain">' + esc(t('Проба стабильности')) + ' · <span class="li-mono">' + esc(st.domain) + '</span></span>' +
-      '<span class="pill tonal badge ' + badgeClass + '">' +
+      '<span class="pill ' + badgeClass + '">' +
         (!st.done && !st.stopped ? '<span class="spinner xs mr-xs"></span>' : '') +
         esc(badgeText) +
       '</span>' +

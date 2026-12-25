@@ -658,7 +658,7 @@ const VIEWPORTS = [
       const rows = sel => [...document.querySelectorAll(sel + ' > .list-item')].map(r => r.querySelector('.li-primary').textContent.trim());
       return {
         web: rows('#tr'), tcp: rows('#test-tcp16-list'), dns: rows('#test-dns-list'),
-        rec: document.querySelector('#test-recommendation')?.hidden ? '' : document.querySelector('#test-recommendation .badge')?.textContent.trim(),
+        rec: document.querySelector('#test-recommendation')?.hidden ? '' : document.querySelector('#test-recommendation .pill')?.textContent.trim(),
         webTrail: [...document.querySelectorAll('#tr .li-trail')].map(e => e.textContent),
         report: Object.keys(webResults).length + '/' + Object.keys(dnsResults).length,
       };

@@ -709,11 +709,13 @@ function updateBenchButtonsStopping(){
 
 function renderBenchRow(idx, name, ok, total, avg_ms, top_fail, isRunning, yt_ok, dc_ok, broken){
   const stratTitle = typeof strategyName === 'function' ? strategyName(name) : name;
+  const idSuffix = stratTitle !== name ? ' <span class="muted li-mono">(' + esc(name) + ')</span>' : '';
+  const rowTitle = stratTitle !== name ? stratTitle + ' (' + name + ')' : stratTitle;
   if(isRunning){
     return '<div class="list-item two-line" id="benchrow' + idx + '">' +
       '<span class="status info"><span class="spinner sm"></span></span>' +
       '<span class="li-text">' +
-        '<span class="li-primary truncate">' + esc(stratTitle) + ' <span class="muted li-mono">(' + esc(name) + ')</span></span>' +
+        '<span class="li-primary truncate">' + esc(stratTitle) + idSuffix + '</span>' +
         '<span class="li-secondary">' + esc(t('Тестирование соединений…')) + '</span>' +
       '</span>' +
       '<span class="li-trail li-value">…</span>' +
@@ -734,32 +736,30 @@ function renderBenchRow(idx, name, ok, total, avg_ms, top_fail, isRunning, yt_ok
       const failReason = t(reasonsDict[top_fail] || top_fail);
       sub += ` · ${failReason}`;
     }
-    if(broken && broken > 0){
-      sub += ' · ' + t('ломает {0}', broken);
-    }
   }
 
-  let svcBadges = '';
-  if(total > 0 && (yt_ok !== undefined || dc_ok !== undefined)){
-    const ytPill = yt_ok > 0
-      ? '<span class="pill compact ok">YT ' + icon('check', 's16') + '</span>'
-      : '<span class="pill compact tonal">YT ' + icon('close', 's16') + '</span>';
-    const dcPill = dc_ok > 0
-      ? '<span class="pill compact ok">DC ' + icon('check', 's16') + '</span>'
-      : '<span class="pill compact tonal">DC ' + icon('close', 's16') + '</span>';
-    svcBadges = ' <span class="badge-row">' + ytPill + dcPill + '</span>';
-  }
-  let regrBadge = '';
-  if(broken && broken > 0){
-    regrBadge = ' <span class="pill compact bad" title="' + esc(t('Ломает ранее работавшие сайты')) + '">' + esc(t('Регрессия -{0}', broken)) + '</span>';
+  let svcMeta = '';
+  const hasSvc = total > 0 && (yt_ok !== undefined || dc_ok !== undefined);
+  const hasRegr = !!(broken && broken > 0);
+  if(hasSvc || hasRegr){
+    const parts = [];
+    if(hasSvc){
+      parts.push('<span class="' + (yt_ok > 0 ? 'status-inline ok' : 'status-inline muted') + '">YT ' + icon(yt_ok > 0 ? 'check' : 'close', 's16') + '</span>');
+      parts.push('<span class="' + (dc_ok > 0 ? 'status-inline ok' : 'status-inline muted') + '">DC ' + icon(dc_ok > 0 ? 'check' : 'close', 's16') + '</span>');
+    }
+    if(hasRegr){
+      parts.push('<span class="bad" title="' + esc(t('Ломает ранее работавшие сайты')) + '">' + esc(t('Регрессия -{0}', broken)) + '</span>');
+    }
+    svcMeta = '<span class="li-secondary bench-meta">' + parts.join('') + '</span>';
   }
 
   const pct = total > 0 ? Math.round((ok / total) * 100) + '%' : '0%';
   return '<div class="list-item two-line" id="benchrow' + idx + '">' +
     '<span class="status ' + stClass + '">' + icon(icName, 's16') + '</span>' +
     '<span class="li-text">' +
-      '<span class="li-primary" title="' + esc(stratTitle + ' (' + name + ')') + '"><span class="truncate">' + esc(stratTitle) + ' <span class="muted li-mono">(' + esc(name) + ')</span></span>' + svcBadges + regrBadge + '</span>' +
+      '<span class="li-primary truncate" title="' + esc(rowTitle) + '">' + esc(stratTitle) + idSuffix + '</span>' +
       '<span class="li-secondary">' + esc(sub) + '</span>' +
+      svcMeta +
     '</span>' +
     '<span class="li-trail ' + (isAllOk || isPartOk ? 'li-value' : 't-label-medium bad') + '">' + esc(pct) + '</span>' +
   '</div>';
