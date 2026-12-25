@@ -78,25 +78,38 @@ const VIEWPORTS = [
   const browser = await chromium.launch();
 
   for (const vp of VIEWPORTS) {
+    const ctx = await browser.newContext({
+      viewport: { width: vp.w, height: 900 },
+      deviceScaleFactor: vp.dpr, isMobile: true, hasTouch: true,
+    });
+    await ctx.addInitScript(`try{localStorage.setItem('m3_mode','dark');}catch(e){}`);
+    await ctx.addInitScript(STUB);
+    const page = await ctx.newPage();
+    const pageErrors = [];
+    page.on('pageerror', e => pageErrors.push(e.message));
+    await page.goto(INDEX, { waitUntil: 'load' });
+    await page.waitForFunction(() => typeof S !== 'undefined' && S.running && typeof applyTheme === 'function');
+    // #mode and the other list-driven controls are built by renderMode() / PAGE_META
+    await page.evaluate(() => {
+      if (typeof devMode !== 'undefined') devMode = true;
+      if (typeof renderParams === 'function' && typeof S !== 'undefined') renderParams(S);
+      if (typeof renderMode === 'function') renderMode();
+    });
+    await page.waitForFunction(() => !!document.querySelector('#mode'));
+
     for (const mode of ['dark', 'light']) {
-      const ctx = await browser.newContext({
-        viewport: { width: vp.w, height: 900 },
-        deviceScaleFactor: vp.dpr, isMobile: true, hasTouch: true,
+      await page.evaluate(m => {
+        try { localStorage.setItem('m3_mode', m); } catch (e) {}
+        if (typeof currentMode !== 'undefined') currentMode = m;
+        if (typeof applyTheme === 'function') applyTheme(false);
+        const s = document.getElementById('__test_override');
+        if (s) s.remove();
+      }, mode);
+      await page.waitForFunction(m => document.documentElement.getAttribute('data-mode') === m, mode);
+      await page.evaluate(async () => {
+        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+        await Promise.all(document.getAnimations({ subtree: true }).map(a => a.finished.catch(() => {})));
       });
-      await ctx.addInitScript(`try{localStorage.setItem('m3_mode','${mode}');}catch(e){}`);
-      await ctx.addInitScript(STUB);
-      const page = await ctx.newPage();
-      const pageErrors = [];
-      page.on('pageerror', e => pageErrors.push(e.message));
-      await page.goto(INDEX, { waitUntil: 'load' });
-      await page.waitForTimeout(700);
-      // #mode and the other list-driven controls are built by renderMode() / PAGE_META
-      await page.evaluate(() => {
-        if (typeof devMode !== 'undefined') devMode = true;
-        if (typeof renderParams === 'function' && typeof S !== 'undefined') renderParams(S);
-        if (typeof renderMode === 'function') renderMode();
-      });
-      await page.waitForTimeout(300);
 
       const label = `${vp.label} ${mode}`;
       sect(label);
@@ -280,8 +293,12 @@ const VIEWPORTS = [
       truthy(geo.navMinHeight >= 48, `navigation touch targets (${Math.round(geo.navMinHeight)}dp) meet 48dp floor`);
       eq(0, geo.tinyTargets, 'no tappable control is below 32dp tall');
 
-      await ctx.close();
+      await page.evaluate(() => {
+        const tag = [...document.querySelectorAll('style')].find(s => s.textContent.includes('--md-sys-color-primary:rgb(1, 2, 3)'));
+        if (tag) tag.remove();
+      });
     }
+    await ctx.close();
   }
 
   // Behaviour does not depend on the viewport or the theme, so it runs once
@@ -295,7 +312,7 @@ const VIEWPORTS = [
     await ctx.addInitScript(STUB);
     const page = await ctx.newPage();
     await page.goto(INDEX, { waitUntil: 'load' });
-    await page.waitForTimeout(700);
+    await page.waitForFunction(() => typeof S !== 'undefined' && S.running);
 
     // ── the package search must not shell out per keystroke ──
     // Every ctl call is a process on the device, and drawPk() used to re-read
@@ -312,7 +329,7 @@ const VIEWPORTS = [
 
     await page.evaluate(() => { window.__calls = []; });
     await page.evaluate(() => loadPk());
-    await page.waitForTimeout(400);
+    await page.waitForFunction(() => document.querySelectorAll('#pk input[data-pkg]').length === 4);
     eq(1, await listReads(), 'opening the package list reads apps.list exactly once');
     const listed = await page.evaluate(() => document.querySelectorAll('#pk input[data-pkg]').length);
     eq(4, listed, 'the package list is rendered');
@@ -653,7 +670,7 @@ const VIEWPORTS = [
     const pageErrors = [];
     page.on('pageerror', e => pageErrors.push(e.message));
     await page.goto(INDEX, { waitUntil: 'load' });
-    await page.waitForTimeout(500);
+    await page.waitForFunction(() => typeof S !== 'undefined' && S.running);
     const snap = () => page.evaluate(() => {
       const rows = sel => [...document.querySelectorAll(sel + ' > .list-item')].map(r => r.querySelector('.li-primary').textContent.trim());
       return {
@@ -741,7 +758,7 @@ const VIEWPORTS = [
     const pageErrors = [];
     page.on('pageerror', e => pageErrors.push(e.message));
     await page.goto(INDEX, { waitUntil: 'load' });
-    await page.waitForTimeout(400);
+    await page.waitForFunction(() => typeof S !== 'undefined' && S.running);
 
     const domRes = await page.evaluate(async () => {
       navigate('bench');

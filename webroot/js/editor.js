@@ -487,25 +487,18 @@ async function openEditorWith(o){
   if(o.load){
     const fallback = $('editor-panel').querySelector('button:not([disabled]):not([hidden])');
     if(fallback) fallback.focus({ preventScroll: true });
+    const failLoad = msg => {
+      o.loading = false;
+      teardownEditor(true);
+      editorCtx = null;
+      scheduleSync();
+      toast(msg);
+    };
     const r = await ctlx(o.load, 30000);
     if(editorCtx !== o) return;
-    if(r.code){
-      o.loading = false;
-      teardownEditor(true);
-      editorCtx = null;
-      scheduleSync();
-      toast(errText(r, 'Не удалось открыть файл'));
-      return;
-    }
+    if(r.code){ failLoad(errText(r, 'Не удалось открыть файл')); return; }
     try { ta.value = o.b64 ? unb64(r.out.replace(/\s+/g, '')) : r.out; }
-    catch(e){
-      o.loading = false;
-      teardownEditor(true);
-      editorCtx = null;
-      scheduleSync();
-      toast(t('Не удалось открыть файл'));
-      return;
-    }
+    catch(e){ failLoad(t('Не удалось открыть файл')); return; }
     ta.readOnly = false;
     $('panel-save-btn').disabled = false;
     const dedupBtnAfter = $('panel-dedup-btn');

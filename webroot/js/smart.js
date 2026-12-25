@@ -104,13 +104,15 @@ async function smartLoad(){
   renderSmart();
   clearTimeout(smartTimer);
   // Refresh status every 20s while page is visible
-  if(currentPage === 'smart' && document.visibilityState === 'visible'){
+  const scheduleSmartRefresh = () => {
+    if(currentPage !== 'smart' || document.visibilityState !== 'visible') return;
     smartTimer = setTimeout(() => {
       const ae = document.activeElement;
-      if(ae && ae.id === 'smart-bench-domain') return;
+      if(ae && ae.id === 'smart-bench-domain'){ scheduleSmartRefresh(); return; }
       if(currentPage === 'smart' && document.visibilityState === 'visible') smartLoad();
     }, 20000);
-  }
+  };
+  scheduleSmartRefresh();
 }
 
 document.addEventListener('visibilitychange', () => {
@@ -286,12 +288,9 @@ async function smartSites(grp){
 }
 
 async function smartLearnToggle(on){
-  const r = await withBusy(['set', 'SMART_LEARN', on ? '1' : '0']);
-  if(r.code){
-    toast(errText(r, 'Не удалось сохранить'));
-    renderSmart();
-    return;
-  }
+  if(!await runAction(['set', 'SMART_LEARN', on ? '1' : '0'], 'Не удалось сохранить', {
+    onFail: renderSmart
+  })) return;
   if(SMS) SMS.learn = on ? 1 : 0;
   renderSmart();
   toast(on ? t('Фоновое обучение включено') : t('Фоновое обучение выключено'));
@@ -309,8 +308,7 @@ async function smartReset(id){
   const all = id === 'all';
   if(!await mdConfirm(all ? t('Забыть всё выученное?') : t('Забыть выученное в этой сети?'),
     t('Умный режим начнёт подбирать варианты заново. Служба перезапустится.'), {ok: t('Забыть'), danger: true})) return;
-  const r = await withBusy(['smart-reset', id], 40000);
-  toast(r.code ? errText(r, 'Не удалось сбросить') : t('Выученное забыто'));
+  await runAction(['smart-reset', id], 'Не удалось сбросить', {ms: 40000, okMsg: 'Выученное забыто'});
   if(all || id === smartView) smartView = null;
   smartLoad();
 }

@@ -52,8 +52,8 @@ async function offerListUpdate(key){
     t('В новой версии модуля этот список обновился, а у вас он изменён. Заменить ваш список версией из релиза? Ваши правки будут потеряны.'),
     {ok: t('Заменить'), iconName: 'warn'});
   if(!ok) return;
-  const r = await withBusy(['list-update', key], 30000);
-  if(r.code){ toast(errText(r, 'Не удалось обновить список')); return; }
+  const r = await runAction(['list-update', key], 'Не удалось обновить список', {ms: 30000});
+  if(!r) return;
   toast(t('{0}.list обновлён', key));
   await stat();
   renderListFiles();
@@ -77,23 +77,22 @@ async function setMode(m){
 }
 async function clearAuto(){
   if(!await mdConfirm(t('Очистить auto.list?'), t('Выученные автоматически домены будут удалены.'), {ok: t('Очистить'), danger: true})) return;
-  const r = await withBusy(['clear-auto']);
-  toast(r.code ? errText(r, 'Не удалось очистить') : t('auto.list очищен'));
+  await runAction(['clear-auto'], 'Не удалось очистить', {okMsg: 'auto.list очищен'});
   stat();
 }
 async function addDom(){
   const d = $('dom').value.trim();
   if(!d) return;
-  const r = await withBusy(['add-domain', d]);
-  toast(r.code ? errText(r, 'Не удалось добавить') : t('Добавлено: {0}', (r.out.trim().split(': ').pop() || d)));
-  if(!r.code) $('dom').value = '';
+  const r = await runAction(['add-domain', d], 'Не удалось добавить', {
+    okMsg: res => t('Добавлено: {0}', (res.out.trim().split(': ').pop() || d))
+  });
+  if(r) $('dom').value = '';
   stat();
 }
 async function resetLists(){
   const ok = await mdConfirm(t('Вернуть стандартные списки?'),
     t('Правки в user, exclude, ipset и probe_hosts будут удалены.'), {ok: t('Вернуть'), danger: true});
   if(!ok) return;
-  const r = await withBusy(['reset-lists']);
-  toast(r.code ? errText(r, 'Не удалось вернуть списки') : t('Списки возвращены к стандартным'));
+  await runAction(['reset-lists'], 'Не удалось вернуть списки', {okMsg: 'Списки возвращены к стандартным'});
   stat();
 }

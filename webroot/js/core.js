@@ -592,6 +592,18 @@ async function withBusy(a, ms){
   try { return await ctlx(a, ms); } finally { busy(false); }
 }
 
+async function runAction(args, errFallback, opts){
+  const o = opts || {};
+  const r = await withBusy(args, o.ms);
+  if(r.code){
+    toast(errText(r, errFallback));
+    if(o.onFail) o.onFail(r);
+    return null;
+  }
+  if(o.okMsg) toast(typeof o.okMsg === 'function' ? o.okMsg(r) : t(o.okMsg));
+  return r;
+}
+
 /* Share module file via file:// (root manager) or text (clipboard/chat) */
 const CONFFILE_PATH = '/data/adb/nfqws2/nfqws2.conf';
 function shareFileMenu(anchor, path){

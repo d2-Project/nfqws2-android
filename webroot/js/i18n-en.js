@@ -739,7 +739,6 @@ EN = {
   "DPI молча отбрасывает пакеты без ответа. Рекомендуется стратегия с повышенным числом повторов (repeats=8) или Anti-Throttle.": "DPI silently drops packets without a reply. A strategy with more repeats (repeats=8) or Anti-Throttle is recommended.",
   "Регрессия -{0}": "Regression -{0}",
   "Ломает ранее работавшие сайты": "Breaks previously working sites",
-  "ломает {0}": "breaks {0}",
   "Регрессия": "Regression",
   "Ресурсы страницы": "Page resources",
   "Ресурсы страницы ({0})": "Page resources ({0})",

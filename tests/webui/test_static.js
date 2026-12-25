@@ -457,4 +457,25 @@ sandbox.dedupEditorList();
 eq('Дубликатов не найдено', lastToastMsg, 'toast reports no duplicates');
 eq('# Only unique\nalpha.com\nbeta.com\n', sandbox.elements['panel-editor-text'].value, 'content untouched when no dupes');
 
+// ── i18n-en.js orphan check ──────────────────────────────────────────────────
+sect('i18n-en.js has no orphaned translation keys');
+const i18nSrc = fs.readFileSync(path.join(WEBROOT, 'js/i18n-en.js'), 'utf8');
+const allUiCorpus = html + '\n' + jsSrcs
+  .filter(f => f !== 'js/i18n-en.js')
+  .map(f => fs.readFileSync(path.join(WEBROOT, f), 'utf8'))
+  .join('\n');
+const i18nObj = (() => {
+  const sb = {};
+  vm.createContext(sb);
+  vm.runInContext(i18nSrc + '\n;this.__dict = typeof I18N_EN !== "undefined" ? I18N_EN : (typeof EN !== "undefined" ? EN : null);', sb);
+  return sb.__dict;
+})();
+if (i18nObj) {
+  const orphans = Object.keys(i18nObj).filter(k =>
+    k && !allUiCorpus.includes(k) && !allUiCorpus.includes(k.replace(/\n/g, '\\n')));
+  eq('', orphans.slice(0, 10).join(' | '), `no orphaned keys in i18n-en.js (found ${orphans.length})`);
+} else {
+  ok('i18n dictionary export skipped');
+}
+
 finish();

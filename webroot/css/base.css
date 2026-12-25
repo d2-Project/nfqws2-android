@@ -48,7 +48,6 @@
   --state-hover: .08;
   --state-focus: .10;
   --state-pressed: .10;
-  --state-dragged: .16;
   --state-disabled-content: .38;
   --state-disabled-container: .12;
 
@@ -458,10 +457,10 @@ body.swiping .state::after { opacity: 0 !important; }
   border-radius: var(--shape-extra-small);
   font-size: var(--ts-label-medium); line-height: var(--lh-label-medium); font-weight: var(--w-emph);
 }
-.status.ok { background: color-mix(in srgb, var(--status-ok) 14%, transparent); color: var(--status-ok); }
-.status.warn { background: color-mix(in srgb, var(--status-warn) 14%, transparent); color: var(--status-warn); }
-.status.bad { background: color-mix(in srgb, var(--status-bad) 14%, transparent); color: var(--status-bad); }
-.status.info { background: var(--md-sys-color-surface-container-highest); color: var(--md-sys-color-on-surface-variant); }
+.status.ok, .pill.ok { background: color-mix(in srgb, var(--status-ok) 14%, transparent); color: var(--status-ok); }
+.status.warn, .pill.warn { background: color-mix(in srgb, var(--status-warn) 14%, transparent); color: var(--status-warn); }
+.status.bad, .pill.bad { background: color-mix(in srgb, var(--status-bad) 14%, transparent); color: var(--status-bad); }
+.status.info, .pill.info { background: var(--md-sys-color-surface-container-highest); color: var(--md-sys-color-on-surface-variant); }
 
 /* M3 Badge: dot and number variants */
 .badge {
@@ -501,7 +500,6 @@ body.swiping .state::after { opacity: 0 !important; }
 .btn.outlined[disabled] { border-color: color-mix(in srgb, var(--md-sys-color-on-surface) calc(var(--state-disabled-container) * 100%), transparent); }
 .btn.sm { padding: 0 14px; }
 .btn.sm.with-icon { padding: 0 12px 0 8px; }
-.btn.height-m { padding: 0 28px; }
 
 /* Menu: 112-280dp wide, 16dp radius (Expressive) */
 .menu {

@@ -193,8 +193,7 @@ async function saveHomeList(list){
     toast(t('Список домашних сетей ещё не загружен'));
     return false;
   }
-  const r = await withBusy(['save-list-b64', 'home', b64(list.join('\n') + (list.length ? '\n' : ''))], 30000);
-  if(r.code){ toast(errText(r, 'Не удалось сохранить')); return false; }
+  if(!await runAction(['save-list-b64', 'home', b64(list.join('\n') + (list.length ? '\n' : ''))], 'Не удалось сохранить', {ms: 30000})) return false;
   homeList = list;
   return true;
 }
@@ -223,8 +222,9 @@ async function addHomeManual(){
   if(v) addHome(v);
 }
 async function setHomeWifi(on){
-  const r = await withBusy(['set', 'HOME_WIFI', on ? '1' : '0'], 40000);
-  if(r.code){ toast(errText(r, 'Не удалось сохранить')); $('wifi-toggle').checked = !on; return; }
+  if(!await runAction(['set', 'HOME_WIFI', on ? '1' : '0'], 'Не удалось сохранить', {
+    ms: 40000, onFail: () => { $('wifi-toggle').checked = !on; }
+  })) return;
   await stat(true);
   renderWifi();
   // Offer the current network right after the feature is turned on
@@ -243,8 +243,8 @@ async function createBackup(){
   if(!targetDir) return;
   const ui = {};
   UI_KEYS.forEach(k => { const v = store.get(k); if(v != null) ui[k] = v; });
-  const r = await withBusy(window.ksu ? ['backup-create', b64(JSON.stringify(ui)), targetDir] : ['backup-create', b64(JSON.stringify(ui))], 60000);
-  if(r.code){ toast(errText(r, 'Не удалось создать копию')); return; }
+  const r = await runAction(window.ksu ? ['backup-create', b64(JSON.stringify(ui)), targetDir] : ['backup-create', b64(JSON.stringify(ui))], 'Не удалось создать копию', {ms: 60000});
+  if(!r) return;
   const parts = r.out.trim().split('\n')[0].split('\t');
   const filename = parts[0] || ('nfqws2-backup-' + Date.now() + '.tar');
   const filePath = parts[1] || '';
@@ -309,8 +309,8 @@ async function restoreBackupFromFile(file){
   closeSheet();
   try {
     const b64Data = await blobToB64(file);
-    const r = await withBusy(['backup-restore-b64', b64Data], 90000);
-    if(r.code){ toast(errText(r, 'Не удалось восстановить копию')); return; }
+    const r = await runAction(['backup-restore-b64', b64Data], 'Не удалось восстановить копию', {ms: 90000});
+    if(!r) return;
     applyRestoredUi(r.out);
     toast(t('Копия восстановлена'));
   } catch(e){
@@ -321,20 +321,19 @@ async function restoreBackup(name){
   if(!await mdConfirm(t('Восстановить копию?'), t('Конфиг, пользовательские списки, стратегии и оформление будут заменены содержимым «{0}».', name),
     {ok: t('Восстановить'), danger: true})) return;
   closeSheet();
-  const r = await withBusy(['backup-restore', name], 90000);
-  if(r.code){ toast(errText(r, 'Не удалось восстановить копию')); return; }
+  const r = await runAction(['backup-restore', name], 'Не удалось восстановить копию', {ms: 90000});
+  if(!r) return;
   applyRestoredUi(r.out);
   toast(t('Копия восстановлена'));
 }
 
 async function toggleNetStrategy(checked){
   const on = typeof checked === 'boolean' ? checked : (S.net_strategy != 1);
-  const r = await withBusy(['set', 'NET_STRATEGY', on ? '1' : '0'], 40000);
-  if(r.code){
-    toast(errText(r, 'Не удалось переключить привязку стратегий'));
-    const sw = $('sw-net-strat');
-    if(sw) sw.checked = (S.net_strategy == 1);
-  } else {
+  const r = await runAction(['set', 'NET_STRATEGY', on ? '1' : '0'], 'Не удалось переключить привязку стратегий', {
+    ms: 40000,
+    onFail: () => { const sw = $('sw-net-strat'); if(sw) sw.checked = (S.net_strategy == 1); }
+  });
+  if(r){
     S.net_strategy = on ? 1 : 0;
     stat();
   }
@@ -570,6 +569,10 @@ function toggleBenchGroup(grp){
     if(allSel) pendingBenchSet.delete(s.name);
     else pendingBenchSet.add(s.name);
   });
+  redrawBenchSelectKeepScroll();
+}
+
+function redrawBenchSelectKeepScroll(){
   const box = $('bench-select-list');
   const top = box ? box.scrollTop : 0;
   renderBenchSelectList();
@@ -583,21 +586,13 @@ function benchSelectAll(select){
     if(select) pendingBenchSet.add(s.name);
     else pendingBenchSet.delete(s.name);
   });
-  const box = $('bench-select-list');
-  const top = box ? box.scrollTop : 0;
-  renderBenchSelectList();
-  if(box) box.scrollTop = top;
-  updateBenchSelectMeta();
+  redrawBenchSelectKeepScroll();
 }
 
 function benchSelectCurrent(){
   const cur = (typeof currentStrategy !== 'undefined' && currentStrategy) ? currentStrategy : 'default';
   pendingBenchSet = new Set([cur]);
-  const box = $('bench-select-list');
-  const top = box ? box.scrollTop : 0;
-  renderBenchSelectList();
-  if(box) box.scrollTop = top;
-  updateBenchSelectMeta();
+  redrawBenchSelectKeepScroll();
 }
 
 function onBenchSelectSearchInput(val){
@@ -644,11 +639,7 @@ async function openBenchSelectSheet(){
         const availSet = new Set(avail);
         pendingBenchSet = new Set([...pendingBenchSet].filter(n => availSet.has(n)));
       }
-      const box = $('bench-select-list');
-      const top = box ? box.scrollTop : 0;
-      renderBenchSelectList();
-      if(box) box.scrollTop = top;
-      updateBenchSelectMeta();
+      redrawBenchSelectKeepScroll();
     }
   }
 }

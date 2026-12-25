@@ -61,8 +61,8 @@ function importMenu(anchor, name){
   ]);
 }
 async function openImport(name){
-  const r = await withBusy(['get-import-merged-b64', name]);
-  if(r.code){ toast(errText(r, 'Импорт не найден')); return; }
+  const r = await runAction(['get-import-merged-b64', name], 'Импорт не найден');
+  if(!r) return;
   let text = '';
   try { text = unb64(r.out.trim()); }
   catch(e){ toast(t('Импорт не найден')); return; }
@@ -75,10 +75,9 @@ async function openImport(name){
 async function renameImport(name){
   const v = await mdPrompt(t('Переименовать конфиг'), t('Слэши, кавычки и $ будут убраны.'), name, t('Имя'));
   if(!v || v === name) return;
-  const r = await withBusy(['rename-import', name, v]);
-  toast(r.code ? errText(r, 'Не удалось переименовать') : t('Переименовано'));
+  const r = await runAction(['rename-import', name, v], 'Не удалось переименовать', {okMsg: 'Переименовано'});
   loadImports();
-  if(!r.code){
+  if(r){
     if(typeof checkConfModified === 'function') checkConfModified();
     if(typeof loadStrategies === 'function') loadStrategies();
     if(typeof stat === 'function') stat(true);
@@ -86,9 +85,7 @@ async function renameImport(name){
 }
 async function delImport(name){
   if(!await mdConfirm(t('Удалить «{0}»?', name), t('Файл импорта будет удалён безвозвратно.'), {ok: t('Удалить'), danger: true})) return;
-  const r = await withBusy(['delete-import', name]);
-  if(r.code){ toast(errText(r, 'Не удалось удалить')); return; }
-  toast(t('Удалено'));
+  if(!await runAction(['delete-import', name], 'Не удалось удалить', {okMsg: 'Удалено'})) return;
   loadImports();
   if(typeof checkConfModified === 'function') checkConfModified();
   if(typeof loadStrategies === 'function') loadStrategies();

@@ -609,15 +609,25 @@ function renderDnsRow(i, name, ip, udp, doh, dot, subst, detail, dnsCounts, repl
   '</div>';
 }
 
-function startBenchFromRec(){
+function upsertTestRow(rowId, listId, rowHtml){
+  const existing = $(rowId);
+  if(existing) existing.outerHTML = rowHtml;
+  else if($(listId)) $(listId).insertAdjacentHTML('beforeend', rowHtml);
+}
+
+function openBenchStrategies(autoRun){
   const wasBench = typeof currentPage !== 'undefined' && currentPage === 'bench';
   if(typeof selectBenchTab === 'function') selectBenchTab('strategies');
   navigate('bench');
   setTimeout(() => {
     const el = $('bench-block');
     if(el) el.scrollIntoView({ behavior: 'smooth' });
-    if(typeof runBench === 'function') runBench();
+    if(autoRun && typeof runBench === 'function') runBench();
   }, wasBench ? 0 : 150);
+}
+
+function startBenchFromRec(){
+  openBenchStrategies(true);
 }
 
 function resetTestResults(){
@@ -778,22 +788,17 @@ async function runTest(){
         setProgress(10 + (doneCount / hosts.length) * 80);
       }
       if(webResults[p[1]].list.length === 4) finishTestRow(p[1], webResults[p[1]].list);
-    } else if(p[0] === 'T16') {
-      const idx = p[1], provider = p[2], ip = p[3], port = p[4], st = p[5], detail = p[6];
+    } else if(p[0] === 'T16' || p[0] === 'T16_DL') {
+      const isDl = p[0] === 'T16_DL';
+      const idx = isDl ? 'dl' : p[1];
+      const provider = isDl ? 'Download_Stream_(CF)' : p[2];
+      const ip = isDl ? 'speed.cloudflare.com' : p[3];
+      const port = isDl ? '443' : p[4];
+      const st = isDl ? p[1] : p[5];
+      const detail = isDl ? p[2] : p[6];
       tcp16Results[idx] = {provider, ip, port, status: st, detail};
       syncTestSectionVisibility();
-      const existing = $('tcprow' + idx);
-      const rowHtml = renderTcp16Row(idx, provider, ip, port, st, detail);
-      if(existing) existing.outerHTML = rowHtml;
-      else if($('test-tcp16-list')) $('test-tcp16-list').insertAdjacentHTML('beforeend', rowHtml);
-    } else if(p[0] === 'T16_DL') {
-      const idx = 'dl', provider = 'Download_Stream_(CF)', ip = 'speed.cloudflare.com', port = '443', st = p[1], detail = p[2];
-      tcp16Results[idx] = {provider, ip, port, status: st, detail};
-      syncTestSectionVisibility();
-      const existing = $('tcprow' + idx);
-      const rowHtml = renderTcp16Row(idx, provider, ip, port, st, detail);
-      if(existing) existing.outerHTML = rowHtml;
-      else if($('test-tcp16-list')) $('test-tcp16-list').insertAdjacentHTML('beforeend', rowHtml);
+      upsertTestRow('tcprow' + idx, 'test-tcp16-list', renderTcp16Row(idx, provider, ip, port, st, detail));
     } else if(p[0] === 'WL_SUM') {
       wlSum = { total: +p[1] || 0, blocked: +p[2] || 0, ok: +p[3] || 0 };
       syncTestSectionVisibility();
@@ -802,18 +807,12 @@ async function runTest(){
       const idx = p[1], as = p[2], provider = p[3], ip = p[4], st = p[5], detail = p[6];
       wlResults[idx] = {as, provider, ip, status: st, detail};
       syncTestSectionVisibility();
-      const existing = $('wlrow' + idx);
-      const rowHtml = renderWlRow(idx, as, provider, ip, st, detail);
-      if(existing) existing.outerHTML = rowHtml;
-      else if($('test-wl-list')) $('test-wl-list').insertAdjacentHTML('beforeend', rowHtml);
+      upsertTestRow('wlrow' + idx, 'test-wl-list', renderWlRow(idx, as, provider, ip, st, detail));
     } else if(p[0] === 'TG') {
       const idx = p[1], name = p[2], ip = p[3], st = p[4], detail = p[5];
       tgResults[idx] = {name, ip, status: st, detail:st === 'ok' ? parseInt(detail, 10) : detail};
       syncTestSectionVisibility();
-      const existing = $('tgrow' + idx);
-      const rowHtml = renderTgRow(idx, name, ip, st, detail);
-      if(existing) existing.outerHTML = rowHtml;
-      else if($('test-tg-list')) $('test-tg-list').insertAdjacentHTML('beforeend', rowHtml);
+      upsertTestRow('tgrow' + idx, 'test-tg-list', renderTgRow(idx, name, ip, st, detail));
     } else if(p[0] === 'TG_AFFINITY') {
       tgAffinity = p[3] === 'primary_media' ? {name:p[1], latency:p[4]} : null;
     } else if(p[0] === 'TG_MEDIA') {
@@ -1873,13 +1872,7 @@ function dcOpenAdaptiveBench(){
       if(typeof renderBenchSelectSummary === 'function') renderBenchSelectSummary();
     }
   }
-  const wasBench = typeof currentPage !== 'undefined' && currentPage === 'bench';
-  if(typeof selectBenchTab === 'function') selectBenchTab('strategies');
-  navigate('bench');
-  setTimeout(() => {
-    const el = $('bench-block');
-    if(el) el.scrollIntoView({ behavior: 'smooth' });
-  }, wasBench ? 0 : 150);
+  openBenchStrategies(false);
 }
 function dcRow(ic, title, sub, status){
   const sic = {ok: 'check', warn: 'warn', bad: 'error'}[status];

@@ -61,8 +61,8 @@ async function loadLog(){
 async function exportLogs(){
   const targetDir = await promptSaveDir('Экспорт журналов');
   if(!targetDir) return;
-  const r = await withBusy(window.ksu ? ['export-logs', targetDir] : ['export-logs'], 30000);
-  if(r.code){ toast(errText(r, 'Не удалось экспортировать журналы')); return; }
+  const r = await runAction(window.ksu ? ['export-logs', targetDir] : ['export-logs'], 'Не удалось экспортировать журналы', {ms: 30000});
+  if(!r) return;
   const parts = r.out.trim().split('\n')[0].split('\t');
   const filename = parts[0] || ('nfqws2-logs-' + Date.now() + '.tar');
   const filePath = parts[1] || '';
@@ -77,8 +77,6 @@ async function exportLogs(){
 async function clearLogs(){
   if(!await mdConfirm(t('Очистить журналы?'), t('service.log, nfqws2.log, отладочный и журнал автообучения будут обнулены.'),
     {ok: t('Очистить'), danger: true})) return;
-  const r = await withBusy(['clear-logs']);
-  if(r.code){ toast(errText(r, 'Не удалось очистить журналы')); return; }
-  toast(t('Журналы очищены'));
+  if(!await runAction(['clear-logs'], 'Не удалось очистить журналы', {okMsg: 'Журналы очищены'})) return;
   loadLog();
 }

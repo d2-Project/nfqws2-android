@@ -215,7 +215,7 @@ eq(sampleStr.length, blob.size, 'Blob size matches original byte length');
   truthy(html.includes('onclick="exportLogs()"'), 'logs page contains exportLogs button');
   truthy(html.includes('>Экспорт логов</span>'), 'export button is titled "Экспорт логов"');
   const logsSrc = fs.readFileSync(LOGS_JS, 'utf8');
-  truthy(/async function clearLogs[\s\S]*?if\(r\.code\)/.test(logsSrc), 'clearLogs checks r.code before reporting success');
+  truthy(/async function clearLogs[\s\S]*?(?:if\(r\.code\)|await runAction\()/.test(logsSrc), 'clearLogs checks r.code before reporting success');
 
   // ── i18n completeness ───────────────────────────────────────────────────────
   sect('i18n completeness');

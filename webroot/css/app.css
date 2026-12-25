@@ -26,10 +26,7 @@ pre.appear > * { animation: none; }
   font-variant-numeric: tabular-nums; }
 .pill.compact { padding: 1px 6px; gap: 2px; }
 .pill.tonal { background: var(--md-sys-color-tertiary-container); color: var(--md-sys-color-on-tertiary-container); }
-.pill.ok { background: color-mix(in srgb, var(--status-ok) 14%, transparent); color: var(--status-ok); }
-.pill.bad { background: color-mix(in srgb, var(--status-bad) 14%, transparent); color: var(--status-bad); }
-.pill.warn { background: color-mix(in srgb, var(--status-warn) 14%, transparent); color: var(--status-warn); }
-.pill.info { background: var(--md-sys-color-surface-container-highest); color: var(--md-sys-color-on-surface-variant); }
+/* Semantic tone rules (.ok/.warn/.bad/.info) are shared with .status in base.css */
 .bench-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .status-inline { display: inline-flex; align-items: center; gap: 2px; font-weight: var(--w-medium); }
 .status-inline.ok { color: var(--status-ok); }

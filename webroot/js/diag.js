@@ -196,8 +196,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 async function xrayEnableDebug(){
-  const r = await withBusy(['set', 'LOG_LEVEL', '1']);
-  if(r.code){ toast(errText(r, 'Не удалось сохранить')); return; }
+  if(!await runAction(['set', 'LOG_LEVEL', '1'], 'Не удалось сохранить')) return;
   if(S.running) await act('restart');
   else toast(t('Сохранено'));
   await xrayState();

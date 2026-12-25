@@ -65,8 +65,7 @@ function renderAppModes(){
     '</label>').join(''), false);
 }
 async function setAppMode(v){
-  const r = await withBusy(['set', 'APP_MODE', v], 30000);
-  toast(r.code ? errText(r, 'Не удалось сменить режим') : t('Режим фильтра сохранён'));
+  await runAction(['set', 'APP_MODE', v], 'Не удалось сменить режим', {ms: 30000, okMsg: 'Режим фильтра сохранён'});
   await stat();
   renderAppModes();
 }
