@@ -378,7 +378,7 @@ norm_args() {
   [ -n "$1" ] || return 0
   print_safe "$1" \
     | sed -e 's/^[[:space:]]*#.*$//' -e 's/\\//g' \
-    | awk '{ for (i=1; i<=NF; i++) printf "%s ", $i } END { print "" }' \
+    | awk '{ for (i=1; i<=NF; i++) if ($i !~ /^--fastpath-workaround(=|$)/) printf "%s ", $i } END { print "" }' \
     | rewrite_keenetic_paths \
     | sed -e 's/  */ /g; s/^ //; s/ $//'
 }

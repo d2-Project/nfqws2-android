@@ -1809,7 +1809,7 @@ function discord_window_collapse(ctx, desync)
     local part1 = string.sub(data, 1, split_pos - 1)
     local pkt1 = deepcopy(desync.dis)
     pkt1.payload = part1
-    pkt1.tcp.th_flags = bitor(TH_ACK, TH_PSH)
+    pkt1.tcp.th_flags = bitor(TH_ACK, TH_PUSH)
 
     DLOG("discord_window_collapse: sending part1 len="..#part1)
     if not rawsend_dissect_segmented(desync, pkt1, nil, opts_orig) then return VERDICT_PASS end
@@ -1841,7 +1841,7 @@ function discord_window_collapse(ctx, desync)
     local pkt2 = deepcopy(desync.dis)
     pkt2.payload = part2
     pkt2.tcp.th_seq = u32add(base_seq, #part1)
-    pkt2.tcp.th_flags = bitor(TH_ACK, TH_PSH)
+    pkt2.tcp.th_flags = bitor(TH_ACK, TH_PUSH)
 
     DLOG("discord_window_collapse: sending part2 len="..#part2)
     if not rawsend_dissect_segmented(desync, pkt2, nil, opts_orig) then return VERDICT_PASS end
@@ -2361,7 +2361,7 @@ function discord_ultimate_combo(ctx, desync)
     local pkt3 = deepcopy(desync.dis)
     pkt3.payload = part3
     pkt3.tcp.th_seq = u32add(base_seq, #part1 + #part2)
-    pkt3.tcp.th_flags = bitor(TH_ACK, TH_PSH)
+    pkt3.tcp.th_flags = bitor(TH_ACK, TH_PUSH)
     apply_combo_mods(pkt3, false)
 
     DLOG("discord_ultimate_combo: sending part3 (disorder) len="..#part3.." seq_offset="..(#part1 + #part2))
@@ -2371,7 +2371,7 @@ function discord_ultimate_combo(ctx, desync)
     local pkt2 = deepcopy(desync.dis)
     pkt2.payload = part2
     pkt2.tcp.th_seq = u32add(base_seq, #part1)
-    pkt2.tcp.th_flags = bitor(TH_ACK, TH_PSH)
+    pkt2.tcp.th_flags = bitor(TH_ACK, TH_PUSH)
     apply_combo_mods(pkt2, false)
 
     DLOG("discord_ultimate_combo: sending part2 (disorder) len="..#part2.." seq_offset="..#part1)
@@ -2380,7 +2380,7 @@ function discord_ultimate_combo(ctx, desync)
     -- Segment 1 (head): send LAST
     local pkt1 = deepcopy(desync.dis)
     pkt1.payload = part1
-    pkt1.tcp.th_flags = bitor(TH_ACK, TH_PSH)
+    pkt1.tcp.th_flags = bitor(TH_ACK, TH_PUSH)
     apply_combo_mods(pkt1, false)
 
     DLOG("discord_ultimate_combo: sending part1 (disorder) len="..#part1.." seq_offset=0")

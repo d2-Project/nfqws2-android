@@ -360,6 +360,13 @@ function pos_parse(spos)
 	return nil
 end
 
+function array_append(to, from)
+	if from then
+		for i = 1, #from do
+			to[#to+1] = from[i]
+		end
+	end
+end
 
 -- convert array a to packed string using 'packer' function. only numeric indexes starting from 1, order preserved
 function barray(a, packer)
@@ -545,6 +552,18 @@ function in_list(s, v)
 	return false
 end
 
+function make_separator_list(strings, separator, quoter)
+	local s={}
+	if not quoter then quoter='' end
+	for i,str in ipairs(strings) do
+		if i>1 and separator then
+			table.insert(s,separator)
+		end
+		table.insert(s,quoter..str..quoter)
+	end
+	return table.concat(s)
+end
+
 function blob_exist(desync, name)
 	return name and (string.sub(name,1,2)=="0x" or _G[name] or desync[name])
 end
@@ -648,6 +667,12 @@ function find_next_line(s, pos)
 	return p1,p2
 end
 
+-- return uname with CYGWIN case fixed
+function sysname()
+	local un=uname().sysname
+	if string.sub(un,1,6)=="CYGWIN" then un="CYGWIN" end
+	return un
+end
 
 -- support sni=%var
 function tls_mod_shim(desync, blob, modlist, payload)
@@ -1847,13 +1872,9 @@ function http_dissect_req(http)
 	return hdis
 end
 function http_dissect_reply(http)
-	if not http then return nil; end
+	if not http then return nil end
 	local s, pos, code
-	s = string.sub(http,1,8)
-	if s~="HTTP/1.1" and s~="HTTP/1.0" then return nil end
-	pos = string.find(http,"[ \t\r\n]",10)
-	if not pos then return nil end
-	code = tonumber(string.sub(http,10,pos-1))
+	code = tonumber(http:match("^HTTP/[%d%.]+%s+(%d%d%d)"))
 	if not code then return nil end
 	s,pos = find_next_line(http,pos)
 	local hdis = { code = code }
@@ -1938,7 +1959,24 @@ function dissect_nld(domain, level)
 	return nil
 end
 
-
+-- location is url compatible with Location: header
+-- hostname is original hostname
+function is_dpi_redirect(hostname, location)
+	local ds = dissect_url(location)
+	if ds and ds.domain then
+		-- strip brackets
+		local h1 = string.match(hostname, "^%[(.*)%]$") or hostname
+		local h2 = string.match(ds.domain, "^%[(.*)%]$") or ds.domain
+		local ip1, ip2 = pton(h1), pton(h2)
+		if ip1 or ip2 then
+			return ip1 ~= ip2
+		end
+		local sld1 = dissect_nld(h1,2)
+		local sld2 = dissect_nld(h2,2)
+		return sld1 and sld2 and string.lower(sld1)~=string.lower(sld2) or (not sld1 or not sld2) and string.lower(h1)~=string.lower(h2)
+	end
+	return false
+end
 
 TLS_EXT_SERVER_NAME=0
 TLS_EXT_MAX_FRAGMENT_LENGTH=1

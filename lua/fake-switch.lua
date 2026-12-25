@@ -50,13 +50,18 @@ function fake_switch(ctx, desync)
         end
     end
 
-    desync.arg = {
-        blob = session.blob,
-        repeats = repeats,
-        tls_mod = tls_mod,
-        tcp_ts = tcp_ts,
-        ip_id = ip_id
-    }
+    local fake_arg = {}
+    for k, v in pairs(old_arg) do
+        if k ~= "mode" and k ~= "max_repeats" and k ~= "pattern" then
+            fake_arg[k] = v
+        end
+    end
+    fake_arg.blob = session.blob
+    fake_arg.repeats = repeats
+    fake_arg.tls_mod = tls_mod
+    fake_arg.tcp_ts = tcp_ts
+    fake_arg.ip_id = ip_id
+    desync.arg = fake_arg
     local v_fake = fake(ctx, desync)
 
     if mode == "fake" then

@@ -14,9 +14,8 @@
 #   3. Static linking of LuaJIT (openresty/luajit2).
 #   4. Android bionic compatibility shims (getifaddrs shim, -llog).
 #   5. Bionic header and socket API fixes for libnetfilter_queue and libnfnetlink.
-#   6. Hardware fastpath TLS reassembly fix from nfqws2-keenetic (001-tls-reasm-fastpath.patch).
-#   7. 16 KB page size alignment (-Wl,-z,max-page-size=16384) for Android 15+.
-#   8. DT cleaning with termux-elf-cleaner to prevent legacy Android linker warnings.
+#   6. 16 KB page size alignment (-Wl,-z,max-page-size=16384) for Android 15+.
+#   7. DT cleaning with termux-elf-cleaner to prevent legacy Android linker warnings.
 # ==============================================================================
 
 set -euo pipefail
@@ -30,7 +29,7 @@ OUTPUT_DIR="${OUTPUT_DIR:-$REPO_DIR}"
 
 ZAPRET2_REPO="${ZAPRET2_REPO:-https://github.com/bol-van/zapret2.git}"
 ZAPRET2_TAG="${ZAPRET2_TAG:-master}"
-ZAPRET2_SHA="${ZAPRET2_SHA:-60718142ffca117b657e72d964ba91694a9ab5a2}" # v1.0.9+ (22.12)
+ZAPRET2_SHA="${ZAPRET2_SHA:-17b86c5b498e54983db59d27f6affc1cbaa5f1b2}" # v1.0.9+ (24.12)
 
 LUAJIT_RELEASE="${LUAJIT_RELEASE:-2.1-20250826}"
 LUAJIT_VER="2.1"
@@ -125,7 +124,7 @@ git init -q "$WORK_DIR/zapret2"
 git -C "$WORK_DIR/zapret2" fetch -q --depth 1 "$ZAPRET2_REPO" "$ZAPRET2_SHA"
 git -C "$WORK_DIR/zapret2" checkout -q FETCH_HEAD
 
-for patch_name in 001-tls-reasm-fastpath.patch 002-applist-parentheses.patch 003-android-clang.patch; do
+for patch_name in 003-android-clang.patch; do
   echo "==> Applying $patch_name..."
   git -C "$WORK_DIR/zapret2" apply "$PATCHES_DIR/$patch_name" || \
     patch --batch --fuzz=0 -p1 -d "$WORK_DIR/zapret2" < "$PATCHES_DIR/$patch_name"
@@ -174,9 +173,7 @@ verify_binary() { # <abi> <file>
   done < <(LC_ALL=C "$READELF" -d "$f" | sed -n 's/^ *0x[0-9a-f]* *(NEEDED) *Shared library: \[\(.*\)\]$/\1/p')
   [ -z "$extra" ] || { echo "::error::[$abi] unexpected NEEDED libraries: $extra" >&2; exit 1; }
 
-  LC_ALL=C grep -qa -- "fastpath-workaround" "$f" || {
-    echo "::error::[$abi] fastpath-workaround missing from the binary; the 001 patch did not land" >&2; exit 1; }
-  echo "--- [$abi] verification passed (arch, alignment, deps, patch)"
+  echo "--- [$abi] verification passed (arch, alignment, deps)"
 }
 
 build_single_abi() {
@@ -290,7 +287,7 @@ build_single_abi() {
     cd "$zapret_src/nfq2"
     CC="$CC" AR="$AR" RANLIB="$RANLIB" STRIP="$STRIP" \
     CFLAGS="-std=gnu99 -I$deps_dir/include $cpu $MINSIZE -Wno-implicit-function-declaration \
-      -Werror=logical-op-parentheses -Werror=bitwise-op-parentheses -Werror=address-of-packed-member" \
+      -Werror=address-of-packed-member" \
     LDFLAGS="-L$deps_dir/lib $LDMINSIZE $pagesize" \
     make LUA_JIT=1 MODULES=0 OPTIMIZE=-Oz \
          LUA_CFLAGS="-I$deps_dir/include/luajit-$LUAJIT_VER" \

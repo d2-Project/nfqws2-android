@@ -1,6 +1,6 @@
 {
   "about": "Что взято из чужих проектов и до какой версии. Обновляется при каждом переносе изменений; читает трекер обновлений и тесты целостности.",
-  "updated": "2026-12-23",
+  "updated": "2026-12-25",
   "module": "nfqws2-android v3.4.0",
   "projects": [
     {
@@ -9,10 +9,10 @@
       "repo": "bol-van/zapret2",
       "branch": "master",
       "track": "commits",
-      "ref": "60718142ffca117b657e72d964ba91694a9ab5a2",
-      "label": "v1.0.9+ (22.12)",
-      "date": "2026-12-22T18:20:42Z",
-      "use": "Сборка nfqws2 закреплена на 60718142f. В апстриме (22.12): фикс длины/смещений BPF-фильтра в seccomp (sec.c), совместимость lua_posix/ext/stdio.c с LuaJIT (/dev/fd/%d через io.open), фикс восстановления обработчика сигналов в signal.c (upvalue 2), поведение сигналов в nfqws.c (req_quit на SIGHUP без intercept, SIGUSR1/2 только с sandbox), косметика applist.c и описание uname() в docs. Lua-скрипты не менялись; все 3 патча (001–003) применились чисто."
+      "ref": "17b86c5b498e54983db59d27f6affc1cbaa5f1b2",
+      "label": "v1.0.9+ (24.12)",
+      "date": "2026-12-24T16:46:07Z",
+      "use": "Сборка nfqws2 закреплена на 17b86c5b4. Перенесены правки Lua (is_dpi_redirect перенесён из zapret-auto.lua в zapret-lib.lua, добавлены array_append/make_separator_list/sysname, обновлён http_dissect_reply). В nfq2/desync.c: фикс проверки окна TCP, поддержка TLS reasm с дополнительными данными 0-RTT и запрет сборки сверх max reasm buffer; nfq2/andr/* перенесён в nfq2/compat/andr/*. Патчи 001 (Keenetic fastpath) и 002 (скобки Clang) удалены; оставлен только минимальный 003-android-clang.patch (выравнивание packed IPv6 в nfq2/checksum.c)."
     },
     {
       "id": "ext",
@@ -66,10 +66,10 @@
       "branch": "main",
       "path": "files/Zapret2/zapret2",
       "track": "commits",
-      "ref": "f1552c1131f9896304591b2cbfc4db9dd7ea2b16",
-      "label": "v5.125 (21.12)",
-      "date": "2026-12-21T16:39:37Z",
-      "use": "Обновления Steer и LuCI относятся к роутерам. В files/Zapret2/zapret2 содержимое не изменилось."
+      "ref": "1a336654ee7b276684e25173ad453d2f052cfb1c",
+      "label": "v5.139+ (24.12)",
+      "date": "2026-12-24T21:40:46Z",
+      "use": "Обновления Steer и CHANGELOG относятся к роутерам. В files/Zapret2/zapret2 содержимое не изменилось."
     },
     {
       "id": "nfqws2-keenetic",
@@ -77,10 +77,10 @@
       "repo": "nfqws/nfqws2-keenetic",
       "branch": "master",
       "track": "releases",
-      "ref": "v1.6.2",
-      "label": "v1.6.2 (18.12)",
-      "date": "2026-12-18T09:00:07Z",
-      "use": "Базовая стратегия Android основана на конфигурации v1.5.3 с поправками для TCP-опций. В v1.5.4–v1.6.2 из nfqws2.conf удалён USER=nobody. Правки запуска, загрузки модулей ядра и маршрутизации KeeneticOS к Android не относятся."
+      "ref": "v1.6.5",
+      "label": "v1.6.5 (24.12)",
+      "date": "2026-12-24T15:52:52Z",
+      "use": "В defaults/nfqws2.conf перенесены правки v1.6.3: tcp_ack=-66000 вместо tcp_seq=10000 в TCP strategy=3 и circular udp_out=10:udp_in=1 (без nld=2) для QUIC. Все 5 новых блобов v1.6.4 (quic_initial6–8, tls_clienthello7–8) побайтно совпадают по SHA256 с уже включёнными в blobs/. Наш lua/quic-upgrade.lua строже апстримного (проверка типа пакета, header_end и desync_opts); msftncsi.com уже в exclude.list. Повторные попытки NDM-перезапуска относятся к KeeneticOS."
     },
     {
       "id": "tachyon",
@@ -88,10 +88,10 @@
       "repo": "Dushnilin/tachyon",
       "branch": "main",
       "track": "commits",
-      "ref": "2765c43e3a50aa868ab7bcda9cc026248508c4ae",
-      "label": "v2.0.5-beta.1 (22.12)",
-      "date": "2026-12-22T06:40:56Z",
-      "use": "В v2.0.5-beta.1 (22.12) — self-heal и автоисправления диагностики OpenWrt/Rust, исключения STUN по IP/CIDR/MAC/tailscale_derp, batch API инбаундов, правки LuCI/форм и mips atomic; smart_detect расширен на прозрачные inbound ebpf/tun. Компоненты OpenWrt/tachyon-core к Android NFQUEUE не относятся, переносить нечего."
+      "ref": "5bd093d458c382ed70900f8785e634a91c323885",
+      "label": "v2.0.5-beta.7 (24.12)",
+      "date": "2026-12-24T19:56:12Z",
+      "use": "В v2.0.5-beta.2–beta.7 — фиксы диагностики/трассировщика OpenWrt, документация вкладок UI, vk-хэши для wdtt/csqtt, проброс xmc/mcp и правки clippy/Rust. Компоненты OpenWrt/tachyon-core к Android NFQUEUE не относятся, переносить нечего."
     },
     {
       "id": "bindhosts",
@@ -122,10 +122,10 @@
       "branch": "main",
       "path": "strategies/nfqws2",
       "track": "commits",
-      "ref": "6f51b9b9799eafa6ca2492ac8e22a7b1817b64de",
-      "label": "v0.3.4 (19.12)",
-      "date": "2026-12-19T13:55:13Z",
-      "use": "Перенесены circular2 и EXP6–EXP14 от kinlay0. В EXP16 уже используется fake-switch.lua. В circular, circular1 и EXP5 резервные блобы уже объявлены под правильными именами. Списки, порты и настройки службы оставлены в формате Android."
+      "ref": "00fe8ed110cf1f6b0d73a880811920272ab959ad",
+      "label": "v0.3.5 (23.12)",
+      "date": "2026-12-23T22:11:56Z",
+      "use": "Перенесены circular2, EXP6–EXP14 и rtk_mmsk. В v0.3.5 перенесён фикс lua/fake-switch.lua: проброс дополнительных аргументов old_arg (кроме mode/max_repeats/pattern) в вызов fake(ctx, desync). Правки game-profiles/*.args, OpenWrt-скриптов и alt7 --ipcache не переносились."
     },
     {
       "id": "netzapret",
@@ -133,10 +133,10 @@
       "repo": "RixyPow/netzapret",
       "branch": "master",
       "track": "commits",
-      "ref": "aa8bad585b2e9de2eb4ea0f3646e564c41d26e19",
-      "label": "v1.13.2+ (23.12)",
-      "date": "2026-12-23T16:45:49Z",
-      "use": "Пять подсетей Roblox покрыты ipset.list, адреса Fortnite входят в awsglobalaccelerator.com и amazonaws.com. В v1.13.1–v1.13.2 (1a3ebb86a) — пул портов sing-box, координация ручного/фонового замеров, автоснятие пинов hosts (не используется в модуле) и проверка updates.discord.com (покрыто discord.com в lists/user.list). В aa8bad585 (23.12) — диагностика Windows-отчётов (WPF/DirectWrite, WSAEADDRNOTAVAIL/10049, секции маршрутов DNS и DoH/NRPT в network.txt) и повтор Process.Start при Win32-блокировке файла антивирусом (коды 5/32/33); к Android NFQUEUE не относится."
+      "ref": "dad5a520e7d986a715fab111d2f840e381aa33a5",
+      "label": "v1.13.2+ (24.12)",
+      "date": "2026-12-24T23:05:27Z",
+      "use": "Из снимка Zapret GUI 22.0.1.95 (fe54476b8) перенесён фикс TH_PSH → TH_PUSH в lua/custom_funcs.lua (5 мест в discord_window_collapse и discord_ultimate_combo; в zapret-lib.lua определена именно TH_PUSH). Багов bitright и _cond_cond_code в нашем lua/ нет. Остальные изменения (C#/WPF/WinDivert/sing-box/tg-ws-proxy-rs/DNS-сторож Windows) к Android NFQUEUE не относятся."
     },
     {
       "id": "dpi-detector",
@@ -166,10 +166,10 @@
       "repo": "necronicle/z2k",
       "branch": "z2k-enhanced",
       "track": "commits",
-      "ref": "e72b90aa4572b78b095099240407039be2eaaa9e",
-      "label": "p-89.15 (23.12)",
-      "date": "2026-12-23T13:33:01Z",
-      "use": "Профиль z2k использует TCP из strats_new2.txt, QUIC из quic_strats.ini и Discord из lib/config_official.sh. Из z2k-modern-core.lua перенесены ключи для circular и z2k_voice_fake. В p-89.14–p-89.15 (22–23.12) из очереди роутера исключены локальные UDP-порты Minecraft Bedrock 19132–19133 и UDP 4500 в обоих направлениях IPv4/IPv6 (из Z2K_VOICE_PORTS и z2k_wan_queue): в defaults/nfqws2.conf и strategies/z2k.conf этих портов нет, а в fake_disorder.conf и z2r_rocket.conf UDP 4500 оставлен намеренно под ipset_warp.list."
+      "ref": "acfdced495d6c4ac1d48fb7c6e810b65c27ef38e",
+      "label": "p-89.16 (23.12)",
+      "date": "2026-12-23T19:08:27Z",
+      "use": "Профиль z2k использует TCP из strats_new2.txt, QUIC из quic_strats.ini и Discord из lib/config_official.sh. Из z2k-modern-core.lua перенесены ключи для circular и z2k_voice_fake. В p-89.14–p-89.15 исключены UDP 19132–19133 и UDP 4500 (в defaults/nfqws2.conf и z2k.conf их нет; в fake_disorder.conf и z2r_rocket.conf UDP 4500 оставлен под ipset_warp.list). В p-89.16 — только благодарность спонсору."
     }
   ]
 }

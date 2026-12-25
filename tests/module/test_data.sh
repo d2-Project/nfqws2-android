@@ -591,21 +591,21 @@ while read -r proj ref; do
       "Android build pins the reviewed zapret2 commit"
   fi
 done <<'UPSTREAM_REFS'
-zapret2 60718142ffca117b657e72d964ba91694a9ab5a2
+zapret2 17b86c5b498e54983db59d27f6affc1cbaa5f1b2
 ext 4bdf1a7cf2424acf3125984243264697078355bd
 nfqws-menu e2a284c26f1734cd181bd6daaaa7d57f1f66d972
 flowseal 25e5ea9d7ac0938bbfbce8e13537cb15f14d227e
 zapret2-next 0b36eeb564cf99418dd9d3f673e89c91ca225369
-zapret-manager f1552c1131f9896304591b2cbfc4db9dd7ea2b16
-nfqws2-keenetic v1.6.2
-tachyon 2765c43e3a50aa868ab7bcda9cc026248508c4ae
+zapret-manager 1a336654ee7b276684e25173ad453d2f052cfb1c
+nfqws2-keenetic v1.6.5
+tachyon 5bd093d458c382ed70900f8785e634a91c323885
 bindhosts v2.1.5
 nfqws2-keenetic-selector f4951029fbbadbb169e178268e937dae75fabc7f
-nfqws-menu-openwrt 6f51b9b9799eafa6ca2492ac8e22a7b1817b64de
-netzapret aa8bad585b2e9de2eb4ea0f3646e564c41d26e19
+nfqws-menu-openwrt 00fe8ed110cf1f6b0d73a880811920272ab959ad
+netzapret dad5a520e7d986a715fab111d2f840e381aa33a5
 dpi-detector 1f7a2c1c1555c6347fb4535a5425a9a5c463382d
 kinlay0 3b7ece9a067fed22957aad861d00b3048fc0a0f3
-z2k e72b90aa4572b78b095099240407039be2eaaa9e
+z2k acfdced495d6c4ac1d48fb7c6e810b65c27ef38e
 UPSTREAM_REFS
 
 exp14=$(cat "$REPO_DIR/strategies/exp14.conf")
@@ -629,21 +629,21 @@ assert_not_contains "$z2k" ":altorder=" "z2k uses the native alternative orderin
 
 section "Android native build patches"
 native_build=$(cat "$REPO_DIR/.github/scripts/build-android-binaries.sh")
-for patch_name in 001-tls-reasm-fastpath.patch 002-applist-parentheses.patch 003-android-clang.patch; do
-  assert_file "$REPO_DIR/.github/patches/$patch_name" "$patch_name is shipped with the builder"
-  assert_contains "$native_build" "$patch_name" "Android build applies $patch_name"
-done
-for warning in logical-op-parentheses bitwise-op-parentheses address-of-packed-member; do
-  assert_contains "$native_build" "-Werror=$warning" "Android build rejects $warning regressions"
-done
+assert_file "$REPO_DIR/.github/patches/003-android-clang.patch" "003-android-clang.patch is shipped with the builder"
+assert_contains "$native_build" "003-android-clang.patch" "Android build applies 003-android-clang.patch"
+assert_not_contains "$native_build" "001-tls-reasm-fastpath.patch" "Keenetic fastpath patch is removed"
+assert_not_contains "$native_build" "002-applist-parentheses.patch" "parentheses-only patch is removed"
+assert_not_contains "$native_build" "fastpath-workaround" "build does not require Keenetic fastpath flag"
+assert_contains "$native_build" "-Werror=address-of-packed-member" "Android build rejects packed-member alignment regressions"
+assert_not_contains "$native_build" "-Werror=logical-op-parentheses" "build does not enforce parentheses-only Clang errors"
+assert_not_contains "$native_build" "-Werror=bitwise-op-parentheses" "build does not enforce bitwise-parentheses Clang errors"
 assert_file "$REPO_DIR/.github/patches/libnfnetlink-android.patch" "Android socklen_t patch is present"
 assert_file "$REPO_DIR/tests/native/test_checksum.c" "native IPv6 checksum test is present"
 assert_contains "$native_build" 'tests/native/test_checksum.c' "Android build checks IPv6 checksums"
-applist_fix=$(grep '^+[^+]' "$REPO_DIR/.github/patches/002-applist-parentheses.patch")
-assert_contains "$applist_fix" '(l3proto != IPPROTO_IP && l3proto != IPPROTO_IPV6) ||' "app lookup groups network protocols"
-assert_contains "$applist_fix" '(l4proto != IPPROTO_TCP && l4proto != IPPROTO_UDP)' "app lookup groups transport protocols"
-assert_contains "$applist_fix" '&& !match->process_name) ||' "app filter groups the missing process check"
-assert_contains "$applist_fix" '(dp->filter_app_status==APP_UNKNOWN && match->process_name)' "app filter groups the unexpected process check"
+checksum_fix=$(cat "$REPO_DIR/.github/patches/003-android-clang.patch")
+assert_contains "$checksum_fix" "diff --git a/nfq2/checksum.c b/nfq2/checksum.c" "003-android-clang.patch targets checksum.c"
+assert_contains "$checksum_fix" "const struct in6_addr src = ip6hdr->ip6_src, dst = ip6hdr->ip6_dst;" "003-android-clang.patch aligns packed IPv6 addresses"
+assert_contains "$(cat "$REPO_DIR/lib/conf.sh")" "--fastpath-workaround(=|$)" "norm_args drops legacy Keenetic fastpath-workaround flag"
 
 section "upstream Lua helpers"
 assert_contains "$(cat "$REPO_DIR/lua/wssize-compensate.lua")" "dis.frag_off" "wssize-compensate checks dis.frag_off for zapret2 v1.0.8"
