@@ -87,14 +87,19 @@ function fake_switch(ctx, desync)
     return verdict_aggregate(v_fake, v_split)
 end
 
+local _tls_blob_keys = nil
 function random_blob(exclude)
-    local keys = {}
-    -- tls фейки из _G
-    for key, val in pairs(_G) do
-        if key:match("^tls_") and type(val) == "string" and #val >= 6 and val:byte(1) == 0x16 and val:byte(2) == 0x03 and val:byte(6) == 0x01 then
-            table.insert(keys, key)
+    if not _tls_blob_keys then
+        local keys = {}
+        -- tls фейки из _G
+        for key, val in pairs(_G) do
+            if type(key) == "string" and key:match("^tls_") and type(val) == "string" and #val >= 6 and val:byte(1) == 0x16 and val:byte(2) == 0x03 and val:byte(6) == 0x01 then
+                keys[#keys + 1] = key
+            end
         end
+        _tls_blob_keys = keys
     end
+    local keys = _tls_blob_keys
 
     if #keys <= 1 then
         return keys[1]

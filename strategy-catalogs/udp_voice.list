@@ -8,7 +8,6 @@
 --lua-desync=fake:blob=quic_initial:repeats=10
 --lua-desync=fake:blob=0x00000000000000000000000000000000:repeats=2
 --lua-desync=fake:blob=0x00:repeats=4:ip_autottl=0,3-20:ip6_autottl=0,3-20
---lua-desync=fake:repeats=6:blob=quic_initial
 --lua-desync=fake:blob=quic_initial:repeats=6:payload=all
 --lua-desync=fake:blob=quic_initial:repeats=2:payload=all
 --lua-desync=fake:blob=quic_initial:repeats=4:payload=all
@@ -30,7 +29,6 @@
 --lua-desync=fake:blob=quic_initial:repeats=6 --lua-desync=udplen:increment=10:pattern=0xDEADBEEF
 --lua-desync=fake:blob=quic_initial:repeats=7 --lua-desync=udplen:increment=10:pattern=0xDEADBEEF
 --lua-desync=fake:blob=quic_initial:repeats=11 --lua-desync=udplen:increment=15
---lua-desync=fake:blob=quic_initial:ip_autottl=-2,3-20:ip6_autottl=-2,3-20:payload=all:repeats=10
 --lua-desync=fake:blob=quic_initial:repeats=12
 --lua-desync=fake:blob=quic_initial_steamcommunity_com:repeats=6
 --lua-desync=fake:blob=quic_initial_steamcommunity_com:repeats=5

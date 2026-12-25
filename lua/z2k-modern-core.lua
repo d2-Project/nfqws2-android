@@ -50,6 +50,10 @@ function z2k_nohost_key(desync)
     return "nohost"
 end
 
+local _z2k_hk_arg = { nld = 2, family_split = nil }
+local _z2k_hk_track = { hostname = "" }
+local _z2k_hk_req = { track = _z2k_hk_track, arg = _z2k_hk_arg, dis = nil }
+
 -- Share subdomains using native nld=2; preserve packet hostname, IP literals,
 -- address-family splitting and hostless fallback semantics of the native core.
 function z2k_service_hostkey(desync)
@@ -62,11 +66,12 @@ function z2k_service_hostkey(desync)
         if desync.arg.key == "gv_tcp" then return nil end
         return standard_hostkey(desync)
     end
-    return standard_hostkey({
-        track = { hostname = t.hostname:lower():gsub("%.$", "") },
-        arg = { nld = 2, family_split = desync.arg.family_split },
-        dis = desync.dis,
-    })
+    local hn = t.hostname:lower()
+    if hn:byte(-1) == 46 then hn = hn:gsub("%.$", "") end
+    _z2k_hk_track.hostname = hn
+    _z2k_hk_arg.family_split = desync.arg.family_split
+    _z2k_hk_req.dis = desync.dis
+    return standard_hostkey(_z2k_hk_req)
 end
 
 local function z2k_num(v, fallback)

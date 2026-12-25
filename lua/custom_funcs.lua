@@ -304,6 +304,13 @@ local function _cf_build_opts_fake(desync, label)
 	}
 end
 
+local function _cf_set_decoy_ttl(desync, pkt, decoy_ttl)
+	if not _cf_has_explicit_fooling(desync.arg) then
+		if pkt.ip then pkt.ip.ip_ttl = decoy_ttl end
+		if pkt.ip6 then pkt.ip6.ip6_hlim = decoy_ttl end
+	end
+end
+
 local function _cf_send_tls_fakes(desync, fake_data, num_fakes, ttl_start, ttl_step, opts_fake, label)
 	for i = 1, num_fakes do
 		local fake_dis = deepcopy(desync.dis)
@@ -1798,12 +1805,7 @@ function discord_window_collapse(ctx, desync)
     }
     local opts_fake = _cf_build_opts_fake(desync, "discord_window_collapse")
     local decoy_ttl = tonumber(desync.arg.ttl) or 3
-    local function set_decoy_ttl(p)
-        if not _cf_has_explicit_fooling(desync.arg) then
-            if p.ip then p.ip.ip_ttl = decoy_ttl end
-            if p.ip6 then p.ip6.ip6_hlim = decoy_ttl end
-        end
-    end
+    local function set_decoy_ttl(p) _cf_set_decoy_ttl(desync, p, decoy_ttl) end
 
     -- STEP 1: Send initial data segment (pre-SNI)
     local part1 = string.sub(data, 1, split_pos - 1)
@@ -2027,12 +2029,7 @@ function discord_ecn_exploit(ctx, desync)
     }
     local opts_fake = _cf_build_opts_fake(desync, "discord_ecn_exploit")
     local decoy_ttl = tonumber(desync.arg.ttl) or 3
-    local function set_decoy_ttl(pkt)
-        if not _cf_has_explicit_fooling(desync.arg) then
-            if pkt.ip then pkt.ip.ip_ttl = decoy_ttl end
-            if pkt.ip6 then pkt.ip6.ip6_hlim = decoy_ttl end
-        end
-    end
+    local function set_decoy_ttl(pkt) _cf_set_decoy_ttl(desync, pkt, decoy_ttl) end
 
     -- Send ECN-marked spoofed decoy before real traffic
     local decoy_pkt = deepcopy(desync.dis)
@@ -2190,12 +2187,7 @@ function discord_timestamp_travel(ctx, desync)
     }
     local opts_fake = _cf_build_opts_fake(desync, "discord_timestamp_travel")
     local decoy_ttl = tonumber(desync.arg.ttl) or 3
-    local function set_decoy_ttl(pkt)
-        if not _cf_has_explicit_fooling(desync.arg) then
-            if pkt.ip then pkt.ip.ip_ttl = decoy_ttl end
-            if pkt.ip6 then pkt.ip6.ip6_hlim = decoy_ttl end
-        end
-    end
+    local function set_decoy_ttl(pkt) _cf_set_decoy_ttl(desync, pkt, decoy_ttl) end
 
     local do_split = desync.arg.split
 

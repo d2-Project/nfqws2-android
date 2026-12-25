@@ -155,7 +155,6 @@
 --lua-desync=fake:blob=tls_clienthello_max_ru:tcp_ts=-600000:tcp_ts_up --lua-desync=hostfakesplit:host=ya.ru:tcp_ts=-600000:tcp_ts_up
 --lua-desync=fake:blob=tls_clienthello_max_ru:repeats=6:tcp_seq=1000:tcp_ack=-66000:tcp_ts_up --lua-desync=multisplit
 --lua-desync=fake:blob=tls_clienthello_max_ru:repeats=6:tcp_seq=2:tcp_ack=-66000:tcp_ts_up
---lua-desync=hostfakesplit:host=ozon.ru:repeats=4:tcp_ts=-600000:tcp_md5:tcp_nop_del:tcp_ts_up
 --lua-desync=http_methodeol:badsum
 --lua-desync=fake:blob=tls_clienthello_max_ru:repeats=11:tcp_seq=-10000:tcp_ack=-66000:tcp_ts_up --lua-desync=multidisorder:pos=1,midsld
 --lua-desync=fake:blob=tls_clienthello_max_ru:repeats=8:tcp_seq=2:tcp_ack=-66000:tcp_ts_up --lua-desync=fakedsplit:pos=1:repeats=8:tcp_seq=2:tcp_ack=-66000:tcp_ts_up

@@ -27,7 +27,6 @@
 --lua-desync=fake:blob=quic_initial:repeats=2
 --lua-desync=pass
 --lua-desync=fake:blob=quic_initial:repeats=2:payload=all
---lua-desync=fake:blob=quic_initial:ip_autottl=-2,3-20:ip6_autottl=-2,3-20:payload=all:repeats=10
 --lua-desync=fake:payload=quic_initial:dir=out:blob=quic_initial:repeats=11
 --lua-desync=fake:payload=quic_initial:dir=out:blob=quic_initial:repeats=8
 --lua-desync=fake:payload=quic_initial:dir=out:blob=quic_initial:repeats=6
