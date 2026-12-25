@@ -74,12 +74,22 @@ queue_suite() { # <label> <command...>
   fi
   ( if "$@" > "$WORK/$_n.out" 2>&1; then echo 0 > "$WORK/$_n.rc"; else echo 1 > "$WORK/$_n.rc"; fi ) &
   PIDS="$PIDS $!"
-  # Limit concurrent suites using POSIX PID tracking (avoids dash jobs -p subshell quirks)
+  # Limit concurrent suites, releasing as soon as ANY suite finishes (not FIFO)
   while [ "$(_count_words $PIDS)" -ge "$JOBS" ]; do
-    set -- $PIDS
-    _oldest="$1"; shift
-    PIDS="$*"
-    wait "$_oldest" 2>/dev/null || true
+    _next=""
+    _freed=0
+    for _pid in $PIDS; do
+      if kill -0 "$_pid" 2>/dev/null; then
+        _next="$_next $_pid"
+      else
+        wait "$_pid" 2>/dev/null || true
+        _freed=1
+      fi
+    done
+    PIDS="${_next# }"
+    if [ "$_freed" -eq 0 ]; then
+      sleep 0.2
+    fi
   done
 }
 
@@ -119,6 +129,9 @@ for s in ${NFQWS_TEST_SHELLS:-dash bash}; do
   command -v "$s" >/dev/null 2>&1 && SHELLS="$SHELLS $s"
 done
 [ -n "$SHELLS" ] || SHELLS=" sh"
+if [ -z "${NFQWS_TEST_CTL_SH:-}" ] && command -v dash >/dev/null 2>&1; then
+  export NFQWS_TEST_CTL_SH=dash
+fi
 
 NODE_BIN="${NFQWS_TEST_NODE:-}"
 if [ -z "$NODE_BIN" ]; then
@@ -147,18 +160,7 @@ printf 'repo:    %s\n' "$REPO_DIR"
 printf 'shells: %s\n' "$SHELLS"
 printf 'node:   %s\n' "${NODE_BIN:-<not found>}"
 
-queue_suite "module: data integrity" sh "$HERE/module/test_data.sh"
-queue_suite "module: packaging" sh "$HERE/module/test_packaging.sh"
-
-for s in $SHELLS; do
-  queue_suite "module: shell library under $s" "$s" "$HERE/module/test_common.sh"
-done
-
-queue_suite "module: nfqws2-ctl" sh "$HERE/module/test_ctl.sh"
-queue_suite "module: smart mode" sh "$HERE/module/test_smart.sh"
-queue_suite "module: system theme colours" sh "$HERE/module/test_monet.sh"
-queue_suite "module: white lists" sh "$HERE/module/test_whitelist.sh"
-
+# Schedule longest suites first so parallel workers never stall behind a late giant.
 if [ "$FAST" = 1 ]; then
   queue_skip "module: service and firewall" "--fast"
   queue_skip "module: strategy bench" "--fast"
@@ -167,6 +169,18 @@ else
   # restart-heavy: every serial-path scenario restarts the service per strategy
   queue_suite "module: strategy bench" sh "$HERE/module/test_bench.sh"
 fi
+
+queue_suite "module: nfqws2-ctl" sh "$HERE/module/test_ctl.sh"
+queue_suite "module: smart mode" sh "$HERE/module/test_smart.sh"
+
+for s in $SHELLS; do
+  queue_suite "module: shell library under $s" "$s" "$HERE/module/test_common.sh"
+done
+
+queue_suite "module: data integrity" sh "$HERE/module/test_data.sh"
+queue_suite "module: packaging" sh "$HERE/module/test_packaging.sh"
+queue_suite "module: system theme colours" sh "$HERE/module/test_monet.sh"
+queue_suite "module: white lists" sh "$HERE/module/test_whitelist.sh"
 
 if [ -z "$NODE_BIN" ]; then
   queue_skip "webui: static invariants" "node not found"
@@ -178,6 +192,11 @@ if [ -z "$NODE_BIN" ]; then
   queue_skip "webui: ctl contract" "node not found"
   queue_skip "webui: rendered geometry" "node not found"
 else
+  if [ "$FAST" = 1 ]; then
+    queue_skip "webui: rendered geometry" "--fast"
+  else
+    queue_suite "webui: rendered geometry" "$NODE_BIN" "$HERE/webui/test_layout.js"
+  fi
   queue_suite "webui: static invariants" "$NODE_BIN" "$HERE/webui/test_static.js"
   queue_suite "webui: app filter" "$NODE_BIN" "$HERE/webui/test_apps.js"
   queue_suite "webui: monet palette" "$NODE_BIN" "$HERE/webui/test_monet.js"
@@ -185,21 +204,13 @@ else
   queue_suite "webui: export & backup" "$NODE_BIN" "$HERE/webui/test_export.js"
   queue_suite "webui: memory & leak audit" "$NODE_BIN" "--expose-gc" "$HERE/webui/test_memory.js"
 
-  # The contract test compares index.html against the real ctl, so the ctl
-  # output is produced here in a single sandbox boot and handed over as files
-  sh "$HERE/lib/dump-ctl.sh" both "$WORK" 2>/dev/null
-  if [ -s "$WORK/json-status.txt" ]; then
-    queue_suite "webui: ctl contract" "$NODE_BIN" "$HERE/webui/test_contract.js" \
-      "$WORK/json-status.txt" "$WORK/list-strategies.txt"
-  else
-    queue_skip "webui: ctl contract" "could not collect json-status from the sandbox"
-  fi
-
-  if [ "$FAST" = 1 ]; then
-    queue_skip "webui: rendered geometry" "--fast"
-  else
-    queue_suite "webui: rendered geometry" "$NODE_BIN" "$HERE/webui/test_layout.js"
-  fi
+  # The contract test compares index.html against the real ctl, so collect and
+  # assert in a single queued worker instead of blocking the parent shell.
+  queue_suite "webui: ctl contract" sh -c '
+    sh "$1/lib/dump-ctl.sh" both "$2" >/dev/null 2>&1 || exit 1
+    [ -s "$2/json-status.txt" ] || { printf "SKIP  could not collect json-status\n"; exit 0; }
+    exec "$3" "$1/webui/test_contract.js" "$2/json-status.txt" "$2/list-strategies.txt"
+  ' _ "$HERE" "$WORK" "$NODE_BIN"
 fi
 
 wait

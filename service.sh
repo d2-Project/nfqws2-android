@@ -86,6 +86,7 @@ watchers_wanted() {
 svc_lock_dir() { printf '%s/service.lock' "$STATE_DIR"; }
 dir_lock_acquire() { # <lock_dir> [max ticks of 0.2s]
   local lock="$1" i=0 max="${2:-75}" reap
+  if mkdir "$lock" 2>/dev/null; then return 0; fi
   if [ -n "$(find "$lock" -maxdepth 0 -mmin +2 2>/dev/null)" ]; then
     reap="${lock}.reap"
     if mkdir "$reap" 2>/dev/null; then

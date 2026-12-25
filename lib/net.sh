@@ -17,13 +17,15 @@ _NC_VPN_RC=1
 
 # Per-tick network query cache for watchdog/netwatch loops (parent + forked subshells).
 net_tick_begin() {
-  local need_ssid="${1:-0}" need_vpn="${2:-0}"
+  local need_ssid="${1:-0}" need_vpn="${2:-0}" need_dev="${3:-1}"
   _NET_CACHE_ACTIVE=1
   _NC_DEV_SET=0; _NC_DEV=""
   _NC_SSID_SET=0; _NC_SSID=""; _NC_SSID_RC=1
   _NC_VPN_SET=0; _NC_VPN_RC=1
-  _NC_DEV=$(_route_interface_raw)
-  _NC_DEV_SET=1
+  if [ "$need_dev" = "1" ]; then
+    _NC_DEV=$(_route_interface_raw)
+    _NC_DEV_SET=1
+  fi
   if [ "$need_ssid" = "1" ]; then
     if _NC_SSID=$(_current_ssid_raw); then
       _NC_SSID_RC=0

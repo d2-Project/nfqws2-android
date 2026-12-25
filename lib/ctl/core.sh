@@ -254,6 +254,21 @@ cmd_stealth() {
 }
 
 # Audit log state-modifying actions prior to execution
+_ctl_maybe_log_action() {
+  case "$1" in
+    status|json-status|is-running|get-conf|get-strategy|get-list|get-list-chunk|list-line-count|list-strategies|list-imports|list-catalogs|get-catalog|list-replaced-strategies|get-logs|list-apps|changelog|stealth|doctor|check|dry-run|smart-status|xray|tcp16-status|backup-list|args|lint|strategy-lint-b64|net-info)
+      return 0 ;;
+  esac
+  local ua
+  ua=$(user_action "$@")
+  if [ -n "$ua" ]; then
+    log_msg "user action: $ua" >/dev/null
+    if [ "$1" = smart-reset ]; then
+      echo "$(date '+%Y-%m-%d %H:%M:%S') user action: $ua" >> "$LOG_DIR/smart.log" 2>/dev/null
+    fi
+  fi
+}
+
 user_action() { # <command> [args] -> description | empty if not action
   case "$1" in
     start) echo "service started" ;;

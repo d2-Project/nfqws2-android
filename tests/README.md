@@ -30,8 +30,17 @@ tests/
     test_common.sh        pure logic from the shell library (lib/*.sh)
     test_ctl.sh           every nfqws2-ctl command the WebUI uses
     test_service.sh       service lifecycle and the generated iptables rules
+    test_bench.sh         strategy bench slots, serial/parallel runs, rollback
+    test_smart.sh         smart mode profiles, learning, persistence
+    test_monet.sh         system theme colour extraction
+    test_whitelist.sh     whitelist detection and pause handling
   webui/
-    test_static.js        script syntax, icon sprite, ids, accessibility
+    test_static.js        script syntax, icon sprite, ids, accessibility, i18n
+    test_apps.js          app filter state and rendering
+    test_monet.js         Material 3 palette generation
+    test_dpi.js           DPI detector parsing and verdict mapping
+    test_export.js        export and backup formatting
+    test_memory.js        GC-backed leak audit
     test_contract.js      what index.html expects vs what the ctl actually emits
     test_layout.js        rendered geometry in headless Chromium
 ```
@@ -70,6 +79,8 @@ NFQWS_TEST_SHELLS="sh" sh tests/run.sh
 | `NFQWS_TEST_SHELLS` | shells to run the module suites under (default `dash bash`) |
 | `NFQWS_TEST_NODE` | node binary for the WebUI suites |
 | `NFQWS_TEST_NODE_PATH` | alias for `NODE_PATH`, so `playwright` resolves |
+| `NFQWS_TEST_JOBS` | max parallel suites (default CPU count up to 8; `1` = serial) |
+| `NFQWS_TEST_CTL_SH` | shell used by `ctl()`/`svc()` helpers (default `dash` if present) |
 | `NFQWS_TEST_TMP` | parent directory for the sandboxes (default `/tmp`) |
 
 The browser suite prints `SKIP` and exits 0 when `playwright` cannot be
@@ -84,10 +95,8 @@ seconds on Linux. Use `--fast` while iterating.
 
 ## What each suite is really guarding
 
-* **`test_data.sh`** — the shipped data must agree with itself. `customize.sh`
-  installs from `lists/` while `reset-lists` restores from `defaults/lists/`, so
-  if those two copies drift, a fresh install and a reset produce different
-  results. That already happened once (commit `af8101b`).
+* **`test_data.sh`** — the shipped data must agree with itself: configs,
+  lists, blobs, catalogs, `upstreams.json` schema, installer rules, and line endings.
 * **`test_packaging.sh`** — the module archive must not carry `tests/`, `tools/`,
   `.workbuddy-ai/` or a nested release zip. It builds with `tools/build.py` and
   also simulates a hand-made `zip -r .` archive through the installer's cleanup,

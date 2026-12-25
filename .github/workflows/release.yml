@@ -97,26 +97,7 @@ jobs:
         run: |
           set -eu
           out="nfqws2-android-$TAG.zip"
-          chmod 755 action.sh boot-completed.sh customize.sh post-fs-data.sh service.sh uninstall.sh \
-            bin/nfqws2-ctl lib/*.sh lib/ctl/*.sh system/bin/* binaries/*/* 2>/dev/null || true
-          zip -q -r -9 -X "$out" \
-            module.prop icon.png customize.sh post-fs-data.sh service.sh action.sh boot-completed.sh uninstall.sh README.md README_EN.md LICENSE changelog.md \
-            META-INF bin binaries blobs defaults lib lists lua strategies strategy-catalogs system webroot \
-            -x 'lua/zapret-tests.lua'
-          unzip -l "$out" | grep -Eq '[[:space:]]META-INF/com/google/android/update-binary$'
-          unzip -l "$out" | grep -Eq '[[:space:]]post-fs-data\.sh$'
-          unzip -l "$out" | grep -Eq '[[:space:]]boot-completed\.sh$'
-          unzip -l "$out" | grep -Eq '[[:space:]]bin/nfqws2-ctl$'
-          unzip -l "$out" | grep -Eq '[[:space:]]system/bin/nfqws2-ctl$'
-          unzip -l "$out" | grep -Eq '[[:space:]]lib/common\.sh$'
-          unzip -l "$out" | grep -Eq '[[:space:]]lib/ctl/core\.sh$'
-          for abi in android-arm android-arm64 android-x86 android-x86_64; do
-            unzip -l "$out" | grep -Eq "[[:space:]]binaries/$abi/nfqws2$"
-          done
-          unzip -l "$out" | grep -Eq '[[:space:]]bin/pkglist\.jar$'
-          ! unzip -l "$out" | grep -Eq '[[:space:]]bin/pkglist\.dex$'
-          ! unzip -l "$out" | grep -Eq '[[:space:]]lua/zapret-tests\.lua$'
-          unzip -l "$out" | tail -n 1
+          bash .github/scripts/package-module.sh "$out"
           echo "ZIP=$out" >> "$GITHUB_ENV"
 
       - name: Publish release
@@ -153,17 +134,14 @@ jobs:
           echo "ZIP_URL=$zip_url" >> "$GITHUB_ENV"
 
       - name: Update update.json on main
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
+          git show "$GITHUB_SHA:.github/scripts/update-json.sh" > "$RUNNER_TEMP/update-json.sh"
           git fetch origin main
           git checkout -B main origin/main
-          code=$(git show "$GITHUB_SHA:module.prop" | sed -n 's/^versionCode=//p' | tr -d '\r')
-          case "$code" in ''|*[!0-9]*) echo "::error::invalid versionCode: $code"; exit 1 ;; esac
-          jq -n --arg v "$TAG" --argjson c "$code" \
-                --arg z "${ZIP_URL:-https://github.com/${GITHUB_REPOSITORY}/releases/download/$TAG/$ZIP}" \
-                --arg l "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/changelog.md" \
-                '{version: $v, versionCode: $c, zipUrl: $z, changelog: $l}' > update.json
-          jq -e '.version and (.versionCode | type == "number") and .zipUrl and .changelog' update.json >/dev/null
+          bash "$RUNNER_TEMP/update-json.sh" "$TAG" "${ZIP_URL:-}" "$GITHUB_SHA"
           git config user.name "github-actions[bot]"
           git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
           git add update.json

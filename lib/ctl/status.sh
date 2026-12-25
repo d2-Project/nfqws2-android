@@ -116,8 +116,8 @@ cmd_json_status() {
   local _sc_cache="$STATE_DIR/stealth_cap.cache"
   local _sc_key="${SUSFS_BIN:-}:${KSUD_BIN:-}"
   local _sc_now
-  _sc_now=$(date +%s 2>/dev/null || echo 0)
-  case "$_sc_now" in ''|*[!0-9]*) _sc_now=0 ;; esac
+  _sc_now=$(uptime_cs)
+  case "$_sc_now" in ''|*[!0-9]*) _sc_now=0 ;; *) _sc_now=$(( _sc_now / 100 )) ;; esac
   if [ -f "$_sc_cache" ]; then
     local _sc_ts _sc_k _sc_val
     IFS='|' read -r _sc_ts _sc_k _sc_val < "$_sc_cache" 2>/dev/null
@@ -176,23 +176,32 @@ cmd_json_status() {
     eval "case \"\${$v}\" in ''|*[!0-9]*) $v=0 ;; esac"
   done
 
-  cat <<JSON
-{"running":$run,"pid":"$pid","uptime":$uptime,"uptime_ms":$upms,"strategy":"$cur_strat","version":"$ver","mode":"$cur_mode",
-"limiter":"$limiter","pkt_limit_out":$PKT_LIMIT_OUT,"pkt_limit_in":$PKT_LIMIT_IN,"block_quic":$BLOCK_QUIC,"app_mode":"$app_mode_j","autostart":$AUTOSTART,"watchdog":$WATCHDOG,"wakelock_on":$WAKELOCK,
-"ipv6":$IPV6_ENABLED,"log_level":$LOG_LEVEL,"qdrop":$qdrop,"queue":$NFQUEUE_NUM,"app_uids":$appn,
-"home_wifi":$HOME_WIFI,"enable_hotspot":$ENABLE_HOTSPOT,"net_strategy":$NET_STRATEGY,"vpn_pause":$VPN_PAUSE,"wl_pause":$WL_PAUSE,"meta_quic":$META_QUIC_REJECT,"calls_bypass":$CALLS_BYPASS,"tcp_mss_clamp":$TCP_MSS_CLAMP,"smart":$_smart,"paused":"$paused","home_override":"$override","pending":"$pending",
-"has_rollback":$has_rb,"stealth":{"mode":"$stealth_mode","detail":"$stealth_detail"},
-"counts":{"user":$cnt_user,"auto":$cnt_auto,"exclude":$cnt_excl,"ipset":$cnt_ipset,"ipset_exclude":$cnt_ipset_excl,"apps":$cnt_apps,"probe_hosts":$cnt_probe},
-"conn":{"ok":$strat_ok,"err":$strat_err}}
-JSON
+  printf '{"running":%s,"pid":"%s","uptime":%s,"uptime_ms":%s,"strategy":"%s","version":"%s","mode":"%s",\n"limiter":"%s","pkt_limit_out":%s,"pkt_limit_in":%s,"block_quic":%s,"app_mode":"%s","autostart":%s,"watchdog":%s,"wakelock_on":%s,\n"ipv6":%s,"log_level":%s,"qdrop":%s,"queue":%s,"app_uids":%s,\n"home_wifi":%s,"enable_hotspot":%s,"net_strategy":%s,"vpn_pause":%s,"wl_pause":%s,"meta_quic":%s,"calls_bypass":%s,"tcp_mss_clamp":%s,"smart":%s,"paused":"%s","home_override":"%s","pending":"%s",\n"has_rollback":%s,"stealth":{"mode":"%s","detail":"%s"},\n"counts":{"user":%s,"auto":%s,"exclude":%s,"ipset":%s,"ipset_exclude":%s,"apps":%s,"probe_hosts":%s},\n"conn":{"ok":%s,"err":%s}}\n' \
+    "$run" "$pid" "$uptime" "$upms" "$cur_strat" "$ver" "$cur_mode" \
+    "$limiter" "$PKT_LIMIT_OUT" "$PKT_LIMIT_IN" "$BLOCK_QUIC" "$app_mode_j" "$AUTOSTART" "$WATCHDOG" "$WAKELOCK" \
+    "$IPV6_ENABLED" "$LOG_LEVEL" "$qdrop" "$NFQUEUE_NUM" "$appn" \
+    "$HOME_WIFI" "$ENABLE_HOTSPOT" "$NET_STRATEGY" "$VPN_PAUSE" "$WL_PAUSE" "$META_QUIC_REJECT" "$CALLS_BYPASS" "$TCP_MSS_CLAMP" "$_smart" "$paused" "$override" "$pending" \
+    "$has_rb" "$stealth_mode" "$stealth_detail" \
+    "$cnt_user" "$cnt_auto" "$cnt_excl" "$cnt_ipset" "$cnt_ipset_excl" "$cnt_apps" "$cnt_probe" \
+    "$strat_ok" "$strat_err"
 }
 
 cmd_status() {
-  status_line=$(sh "$SERVICE" status)
-  echo "$status_line"
-  echo "Режим: $(current_mode) | Пресет: $(get_current_strategy) | QUIC-блок: $BLOCK_QUIC | Приложения: $APP_MODE"
-  echo "user=$(list_count "$LISTS_DIR/user.list") auto=$(list_count "$LISTS_DIR/auto.list") exclude=$(list_count "$LISTS_DIR/exclude.list") ipset=$(list_count "$LISTS_DIR/ipset.list")"
+  local st_run=0
+  local st_pid=""
+  local c_user c_auto c_excl c_ipset
   if is_running; then
+    st_run=1
+    st_pid=$(cat "$PIDFILE" 2>/dev/null)
+    echo "Служба NFQWS2 запущена (PID $st_pid)"
+  else
+    echo "Служба NFQWS2 остановлена"
+  fi
+  echo "Режим: $(current_mode) | Пресет: $(get_current_strategy) | QUIC-блок: $BLOCK_QUIC | Приложения: $APP_MODE"
+  set -- $(list_counts "$LISTS_DIR/user.list" "$LISTS_DIR/auto.list" "$LISTS_DIR/exclude.list" "$LISTS_DIR/ipset.list")
+  c_user="${1:-0}" c_auto="${2:-0}" c_excl="${3:-0}" c_ipset="${4:-0}"
+  echo "user=$c_user auto=$c_auto exclude=$c_excl ipset=$c_ipset"
+  if [ "$st_run" = "1" ]; then
     if firewall_ok; then echo "Правила iptables: активны"; else echo "Правила iptables: ОТСУТСТВУЮТ"; fi
   fi
 }

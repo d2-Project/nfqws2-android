@@ -49,26 +49,26 @@ bench_slot_count() { # [free KB] -> slot count; BENCH_SLOTS sets explicitly, 0 =
 }
 
 bench_ports_free() { # <lo> <hi> -> 0 if no sockets exist in range
-  local f
-  local n
+  local f files="" n
   for f in "${PROC_NET_ROOT:-/proc/net}"/tcp "${PROC_NET_ROOT:-/proc/net}"/tcp6 \
            "${PROC_NET_ROOT:-/proc/net}"/udp "${PROC_NET_ROOT:-/proc/net}"/udp6; do
-    [ -r "$f" ] || continue
-    # Hex port conversion without gawk strtonum
-    n=$(awk -v lo="$1" -v hi="$2" '
-      function hex(h,   i, c, v, r) {
-        r = 0; h = toupper(h)
-        for (i = 1; i <= length(h); i++) {
-          c = substr(h, i, 1); v = index("0123456789ABCDEF", c) - 1
-          if (v < 0) return -1
-          r = r * 16 + v
-        }
-        return r
-      }
-      NR > 1 { p = hex(substr($2, index($2, ":") + 1)); if (p >= lo && p <= hi) c++ }
-      END { print c + 0 }' "$f" 2>/dev/null)
-    [ "${n:-0}" -gt 0 ] && return 1
+    [ -r "$f" ] && files="$files $f"
   done
+  [ -n "$files" ] || return 0
+  # Hex port conversion without gawk strtonum; single awk pass across all files
+  n=$(awk -v lo="$1" -v hi="$2" '
+    function hex(h,   i, c, v, r) {
+      r = 0; h = toupper(h)
+      for (i = 1; i <= length(h); i++) {
+        c = substr(h, i, 1); v = index("0123456789ABCDEF", c) - 1
+        if (v < 0) return -1
+        r = r * 16 + v
+      }
+      return r
+    }
+    FNR > 1 { p = hex(substr($2, index($2, ":") + 1)); if (p >= lo && p <= hi) { c = 1; exit } }
+    END { print c + 0 }' $files 2>/dev/null)
+  [ "${n:-0}" -gt 0 ] && return 1
   return 0
 }
 

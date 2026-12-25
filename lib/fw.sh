@@ -303,12 +303,14 @@ _ipt_cap_cache_put() { # <command> <probe key> <value>
   kernel="$IPT_CAP_KERNEL"
   mkdir -p "$STATE_DIR" 2>/dev/null
   lock="$STATE_DIR/.cap_cache.lock"
-  [ -n "$(find "$lock" -maxdepth 0 -mmin +1 2>/dev/null)" ] && rmdir "$lock" 2>/dev/null
-  while ! mkdir "$lock" 2>/dev/null; do
-    w=$((w + 1))
-    [ "$w" -ge 10 ] && return 0
-    sleep 0.05 2>/dev/null || sleep 1
-  done
+  if ! mkdir "$lock" 2>/dev/null; then
+    [ -n "$(find "$lock" -maxdepth 0 -mmin +1 2>/dev/null)" ] && rmdir "$lock" 2>/dev/null
+    while ! mkdir "$lock" 2>/dev/null; do
+      w=$((w + 1))
+      [ "$w" -ge 10 ] && return 0
+      sleep 0.05 2>/dev/null || sleep 1
+    done
+  fi
   tmp="$IPT_CAP_CACHE.tmp.$$"
   if [ -f "$IPT_CAP_CACHE" ]; then
     while IFS='|' read -r k c p v; do
@@ -573,7 +575,13 @@ _fw_add_rule() {
   local applied=0 chunk chunks=""
   if [ "$HAS_MULTIPORT" = "1" ]; then
     applied=1
-    chunks=$(_fw_multiport_chunks "$PORTS")
+    if [ "$PORTS" = "${IPT_TCP_PORTS:-}" ] && [ -n "${IPT_TCP_CHUNKS:-}" ]; then
+      chunks="$IPT_TCP_CHUNKS"
+    elif [ "$PORTS" = "${IPT_UDP_EFF:-}" ] && [ -n "${IPT_UDP_CHUNKS:-}" ]; then
+      chunks="$IPT_UDP_CHUNKS"
+    else
+      chunks=$(_fw_multiport_chunks "$PORTS")
+    fi
     for chunk in $chunks; do
       if ! $CMD -w -t mangle -A "$CH" $IFSPEC -p "$PROTO" -m multiport "--$DIR" "$chunk" $EXTRA $TARGET 2>/dev/null; then
         applied=0
@@ -950,8 +958,12 @@ _firewall_start() {
   esac
 
   HAS_MULTIPORT=0
+  IPT_TCP_CHUNKS=""
+  IPT_UDP_CHUNKS=""
   if has_ipt_feature "$REAL_CMD" -p tcp -m multiport --dports 80,443 -j RETURN; then
     HAS_MULTIPORT=1
+    if [ -n "$IPT_TCP_PORTS" ]; then IPT_TCP_CHUNKS=$(_fw_multiport_chunks "$IPT_TCP_PORTS"); fi
+    if [ -n "$IPT_UDP_EFF" ]; then IPT_UDP_CHUNKS=$(_fw_multiport_chunks "$IPT_UDP_EFF"); fi
   fi
 
   _fw_chain_reset "$CMD" mangle $IPT_GROUP_POST POSTROUTING

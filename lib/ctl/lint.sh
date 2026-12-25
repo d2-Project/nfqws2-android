@@ -492,9 +492,22 @@ cmd_doctor() {
     local est
     local cnt
     local mx
-    est=$(sysctl -n net.netfilter.nf_conntrack_tcp_timeout_established 2>/dev/null)
-    cnt=$(sysctl -n net.netfilter.nf_conntrack_count 2>/dev/null)
-    mx=$(sysctl -n net.netfilter.nf_conntrack_max 2>/dev/null)
+    local _ct_dir="${PROC_SYS_ROOT:-/proc/sys}/net/netfilter"
+    if [ -r "$_ct_dir/nf_conntrack_tcp_timeout_established" ]; then
+      est=$(cat "$_ct_dir/nf_conntrack_tcp_timeout_established" 2>/dev/null)
+    else
+      est=$(sysctl -n net.netfilter.nf_conntrack_tcp_timeout_established 2>/dev/null)
+    fi
+    if [ -r "$_ct_dir/nf_conntrack_count" ]; then
+      cnt=$(cat "$_ct_dir/nf_conntrack_count" 2>/dev/null)
+    else
+      cnt=$(sysctl -n net.netfilter.nf_conntrack_count 2>/dev/null)
+    fi
+    if [ -r "$_ct_dir/nf_conntrack_max" ]; then
+      mx=$(cat "$_ct_dir/nf_conntrack_max" 2>/dev/null)
+    else
+      mx=$(sysctl -n net.netfilter.nf_conntrack_max 2>/dev/null)
+    fi
     row ok conntrack "timeout_established=${est:-?}$(M с s), $(M записей entries) ${cnt:-?}/${mx:-?}"
   else
     row warn conntrack "$(M 'нет nf_conntrack sysctl' 'no nf_conntrack sysctl')"
@@ -559,8 +572,10 @@ cmd_doctor() {
     case "$_pid" in ''|0|*[!0-9]*) _pid="" ;; esac
     row ok process "nfqws2 PID ${_pid:-?}"
     if [ -n "$_pid" ] && [ -d "/proc/$_pid" ]; then
-      _rss=$(awk '/^VmRSS:/ { print $2 }' "/proc/$_pid/status" 2>/dev/null)
-      _hwm=$(awk '/^VmHWM:/ { print $2 }' "/proc/$_pid/status" 2>/dev/null)
+      set -- $(awk '/^VmRSS:/ { r = $2 } /^VmHWM:/ { h = $2 } END { print (r == "" ? "-" : r), (h == "" ? "-" : h) }' "/proc/$_pid/status" 2>/dev/null)
+      _rss="$1"; _hwm="$2"
+      [ "$_rss" = "-" ] && _rss=""
+      [ "$_hwm" = "-" ] && _hwm=""
       if [ -z "$_rss" ] && [ -r "/proc/$_pid/statm" ]; then
         local _res_pages
         _res_pages=$(awk '{ print $2 }' "/proc/$_pid/statm" 2>/dev/null)

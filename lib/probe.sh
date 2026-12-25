@@ -209,6 +209,7 @@ _uid0_lock_acquire() {
   local lock="$STATE_DIR/probe_uid0.lock"
   local w=0
   mkdir -p "$STATE_DIR" 2>/dev/null || true
+  if mkdir "$lock" 2>/dev/null; then return 0; fi
   if [ -n "$(find "$lock" -maxdepth 0 -mmin +2 2>/dev/null)" ]; then
     rmdir "$lock" 2>/dev/null || true
   fi

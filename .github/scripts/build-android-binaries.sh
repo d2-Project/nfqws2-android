@@ -29,7 +29,9 @@ OUTPUT_DIR="${OUTPUT_DIR:-$REPO_DIR}"
 
 ZAPRET2_REPO="${ZAPRET2_REPO:-https://github.com/bol-van/zapret2.git}"
 ZAPRET2_TAG="${ZAPRET2_TAG:-master}"
-ZAPRET2_SHA="${ZAPRET2_SHA:-17b86c5b498e54983db59d27f6affc1cbaa5f1b2}" # v1.0.9+ (24.12)
+if [ -z "${ZAPRET2_SHA:-}" ]; then
+  ZAPRET2_SHA=$(python3 -c 'import json, sys; print(next(p["ref"] for p in json.load(open(sys.argv[1], encoding="utf-8"))["projects"] if p["id"] == "zapret2"))' "$REPO_DIR/upstreams.json")
+fi
 
 LUAJIT_RELEASE="${LUAJIT_RELEASE:-2.1-20250826}"
 LUAJIT_VER="2.1"
@@ -119,10 +121,16 @@ fetch_verified "https://www.netfilter.org/pub/libnetfilter_queue/libnetfilter_qu
   "$SRC_CACHE/libnetfilter_queue.tar.bz2" "$LIBNETFILTER_QUEUE_SHA256"
 
 echo "==> Fetching zapret2 $ZAPRET2_SHA (tag $ZAPRET2_TAG)..."
+Z2_CACHE="$SRC_CACHE/zapret2-$ZAPRET2_SHA"
+if [ ! -f "$Z2_CACHE/nfq2/Makefile" ]; then
+  rm -rf "$Z2_CACHE"
+  git init -q "$Z2_CACHE"
+  git -C "$Z2_CACHE" fetch -q --depth 1 "$ZAPRET2_REPO" "$ZAPRET2_SHA"
+  git -C "$Z2_CACHE" checkout -q FETCH_HEAD
+  rm -rf "$Z2_CACHE/.git"
+fi
 rm -rf "$WORK_DIR/zapret2"
-git init -q "$WORK_DIR/zapret2"
-git -C "$WORK_DIR/zapret2" fetch -q --depth 1 "$ZAPRET2_REPO" "$ZAPRET2_SHA"
-git -C "$WORK_DIR/zapret2" checkout -q FETCH_HEAD
+cp -a "$Z2_CACHE" "$WORK_DIR/zapret2"
 
 for patch_name in 003-android-clang.patch; do
   echo "==> Applying $patch_name..."
@@ -130,11 +138,13 @@ for patch_name in 003-android-clang.patch; do
     patch --batch --fuzz=0 -p1 -d "$WORK_DIR/zapret2" < "$PATCHES_DIR/$patch_name"
 done
 
-echo "==> Checking IPv6 checksums on the build host..."
-cc -std=gnu99 -O2 -I"$WORK_DIR/zapret2/nfq2" \
-  "$REPO_DIR/tests/native/test_checksum.c" "$WORK_DIR/zapret2/nfq2/checksum.c" \
-  -o "$WORK_DIR/test_checksum"
-"$WORK_DIR/test_checksum"
+if [ "${RUN_HOST_CHECKS:-0}" = "1" ]; then
+  echo "==> Checking IPv6 checksums on the build host..."
+  cc -std=gnu99 -O2 -I"$WORK_DIR/zapret2/nfq2" \
+    "$REPO_DIR/tests/native/test_checksum.c" "$WORK_DIR/zapret2/nfq2/checksum.c" \
+    -o "$WORK_DIR/test_checksum"
+  "$WORK_DIR/test_checksum"
+fi
 
 # ── 4. Architecture build function ───────────────────────────────────────────
 READELF="$TOOLCHAIN/bin/llvm-readelf"
@@ -241,43 +251,61 @@ build_single_abi() {
   local MINSIZE="-Oz -flto=auto -ffunction-sections -fdata-sections"
   local LDMINSIZE="-Wl,--gc-sections -flto=auto"
 
-  # A) Build LuaJIT
-  echo "--- [$abi] Building LuaJIT ---"
-  local luajit_src="$build_dir/luajit2"
-  mkdir -p "$luajit_src"
-  tar -xzf "$SRC_CACHE/luajit2.tar.gz" -C "$luajit_src" --strip-components=1
-  (
-    cd "$luajit_src"
-    make BUILDMODE=static XCFLAGS="$sysmalloc -DLUAJIT_DISABLE_FFI" \
-         HOST_CC="$hostcc" CROSS="" CC="$CC" TARGET_AR="$AR rcus" \
-         TARGET_STRIP="$STRIP" TARGET_CFLAGS="$cpu $MINSIZE" \
-         TARGET_LDFLAGS="$LDMINSIZE" -j"$(nproc)"
-    make install PREFIX="" DESTDIR="$deps_dir"
-  )
-
-  # B) Build Netfilter libraries (libmnl, libnfnetlink, libnetfilter_queue)
-  echo "--- [$abi] Building netfilter libraries ---"
-  local nf_libs=("libmnl" "libnfnetlink" "libnetfilter_queue")
-  for lib in "${nf_libs[@]}"; do
-    local lib_src="$build_dir/$lib"
-    mkdir -p "$lib_src"
-    tar -xjf "$SRC_CACHE/$lib.tar.bz2" -C "$lib_src" --strip-components=1
-    if [ "$lib" = "libnetfilter_queue" ] || [ "$lib" = "libnfnetlink" ]; then
-      patch --batch --fuzz=0 -p1 -d "$lib_src" < "$PATCHES_DIR/$lib-android.patch"
-    fi
+  local deps_cache_dir=""
+  if [ -n "${NFQWS_DEPS_CACHE:-}" ]; then
+    deps_cache_dir="$NFQWS_DEPS_CACHE/$abi"
+  fi
+  if [ -n "$deps_cache_dir" ] && [ -f "$deps_cache_dir/lib/pkgconfig/libnetfilter_queue.pc" ]; then
+    echo "--- [$abi] Reusing cached static deps from $deps_cache_dir ---"
+    cp -a "$deps_cache_dir/." "$deps_dir/"
+    for pc in "$deps_dir"/lib/pkgconfig/*.pc; do
+      [ -f "$pc" ] && sed -i "s|^prefix=.*|prefix=$deps_dir|g" "$pc"
+    done
+  else
+    # A) Build LuaJIT
+    echo "--- [$abi] Building LuaJIT ---"
+    local luajit_src="$build_dir/luajit2"
+    mkdir -p "$luajit_src"
+    tar -xzf "$SRC_CACHE/luajit2.tar.gz" -C "$luajit_src" --strip-components=1
     (
-      cd "$lib_src"
-      CC="$CC" AR="$AR" RANLIB="$RANLIB" LD="$LD" \
-      CFLAGS="$cpu $MINSIZE -Wno-implicit-function-declaration -I$deps_dir/include" \
-      LDFLAGS="$LDMINSIZE -L$deps_dir/lib" \
-      PKG_CONFIG_PATH="$deps_dir/lib/pkgconfig" \
-      ./configure --prefix="" --host="$target" --enable-static --disable-shared --disable-dependency-tracking
-      make install -j"$(nproc)" DESTDIR="$deps_dir"
+      cd "$luajit_src"
+      make BUILDMODE=static XCFLAGS="$sysmalloc -DLUAJIT_DISABLE_FFI" \
+           HOST_CC="$hostcc" CROSS="" CC="$CC" TARGET_AR="$AR rcus" \
+           TARGET_STRIP="$STRIP" TARGET_CFLAGS="$cpu $MINSIZE" \
+           TARGET_LDFLAGS="$LDMINSIZE" -j"$(nproc)"
+      make install PREFIX="" DESTDIR="$deps_dir"
     )
-    if [ -f "$deps_dir/lib/pkgconfig/$lib.pc" ]; then
-      sed -i "s|^prefix=.*|prefix=$deps_dir|g" "$deps_dir/lib/pkgconfig/$lib.pc"
+
+    # B) Build Netfilter libraries (libmnl, libnfnetlink, libnetfilter_queue)
+    echo "--- [$abi] Building netfilter libraries ---"
+    local nf_libs=("libmnl" "libnfnetlink" "libnetfilter_queue")
+    for lib in "${nf_libs[@]}"; do
+      local lib_src="$build_dir/$lib"
+      mkdir -p "$lib_src"
+      tar -xjf "$SRC_CACHE/$lib.tar.bz2" -C "$lib_src" --strip-components=1
+      if [ "$lib" = "libnetfilter_queue" ] || [ "$lib" = "libnfnetlink" ]; then
+        patch --batch --fuzz=0 -p1 -d "$lib_src" < "$PATCHES_DIR/$lib-android.patch"
+      fi
+      (
+        cd "$lib_src"
+        CC="$CC" AR="$AR" RANLIB="$RANLIB" LD="$LD" \
+        CFLAGS="$cpu $MINSIZE -Wno-implicit-function-declaration -I$deps_dir/include" \
+        LDFLAGS="$LDMINSIZE -L$deps_dir/lib" \
+        PKG_CONFIG_PATH="$deps_dir/lib/pkgconfig" \
+        ./configure --prefix="" --host="$target" --enable-static --disable-shared --disable-dependency-tracking
+        make install -j"$(nproc)" DESTDIR="$deps_dir"
+      )
+      if [ -f "$deps_dir/lib/pkgconfig/$lib.pc" ]; then
+        sed -i "s|^prefix=.*|prefix=$deps_dir|g" "$deps_dir/lib/pkgconfig/$lib.pc"
+      fi
+    done
+
+    if [ -n "$deps_cache_dir" ]; then
+      rm -rf "$deps_cache_dir"
+      mkdir -p "$deps_cache_dir"
+      cp -a "$deps_dir/." "$deps_cache_dir/"
     fi
-  done
+  fi
 
   # C) Build zapret2 nfqws2
   echo "--- [$abi] Building nfqws2 binary ---"

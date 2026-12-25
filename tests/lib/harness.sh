@@ -109,7 +109,7 @@ sandbox_init() {
   MOCK_DIR="$SANDBOX/mock"
   NFQWS_BACKUP_DIR="$SANDBOX/download"
 
-  mkdir -p "$MODDIR/bin" "$MODDIR/system/bin" "$MODDIR/lib" "$MODDIR/strategies" "$MODDIR/strategy-catalogs" "$MODDIR/defaults/lists" \
+  mkdir -p "$MODDIR/bin" "$MODDIR/system/bin" "$MODDIR/lib" "$MODDIR/strategies" "$MODDIR/strategy-catalogs" "$MODDIR/defaults" \
            "$MODDIR/lists" "$MODDIR/blobs" "$MODDIR/lua" "$CONFDIR" "$MOCKBIN" "$MOCK_DIR" \
            "$MOCK_DIR/proc_net/netfilter" "$MOCK_DIR/sys_power" "$NFQWS_BACKUP_DIR"
 
@@ -126,7 +126,6 @@ sandbox_init() {
   # -R on the directories: one process per tree instead of one per file, which
   # matters a lot when every spawn costs a few hundred milliseconds.
   cp -R "$REPO_DIR"/strategies/.       "$MODDIR/strategies/"
-  cp -R "$REPO_DIR"/defaults/lists/.   "$MODDIR/defaults/lists/"
   cp -R "$REPO_DIR"/lua/.              "$MODDIR/lua/"
   cp -R "$REPO_DIR"/blobs/.            "$MODDIR/blobs/"
   cp -R "$REPO_DIR"/strategy-catalogs/. "$MODDIR/strategy-catalogs/" 2>/dev/null || true
@@ -137,7 +136,6 @@ sandbox_init() {
   for f in ipset ipset_amazon ipset_as ipset_cf_full; do
     [ -f "$REPO_DIR/lists/$f.list" ] && head -n 50 "$REPO_DIR/lists/$f.list" > "$MODDIR/lists/$f.list"
   done
-  [ -f "$REPO_DIR/defaults/lists/ipset.list" ] && head -n 50 "$REPO_DIR/defaults/lists/ipset.list" > "$MODDIR/defaults/lists/ipset.list"
   chmod 0755 "$MODDIR/bin/nfqws2-ctl" "$MODDIR/service.sh" "$MODDIR/boot-completed.sh" "$MODDIR/post-fs-data.sh" "$MODDIR/system/bin/"* 2>/dev/null || true
 
   cp "$TESTS_DIR/lib/mock/iptables"    "$MOCKBIN/iptables"
@@ -230,10 +228,11 @@ load_common() {
   . "$MODDIR/lib/common.sh"
 }
 
+CTL_SH="${NFQWS_TEST_CTL_SH:-sh}"
 ctl_out=""
 ctl_rc=0
 ctl() { # args...
-  ctl_out=$(sh "$MODDIR/bin/nfqws2-ctl" "$@" 2>&1)
+  ctl_out=$("$CTL_SH" "$MODDIR/bin/nfqws2-ctl" "$@" 2>&1)
   ctl_rc=$?
   return 0
 }
@@ -241,7 +240,7 @@ ctl() { # args...
 svc_out=""
 svc_rc=0
 svc() { # args...
-  svc_out=$(sh "$MODDIR/service.sh" "$@" 2>&1)
+  svc_out=$("$CTL_SH" "$MODDIR/service.sh" "$@" 2>&1)
   svc_rc=$?
   return 0
 }

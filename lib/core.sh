@@ -222,12 +222,16 @@ pid_is_ours() { # <pid>
   local bin exe argv
   if _pid_is_zombie "$pid"; then return 1; fi
   [ -r "$pr/$pid/cmdline" ] || return 0
-  bin=$(readlink -f "$NFQWS_BIN" 2>/dev/null)
+  if [ "${_NFQWS_BIN_REAL_KEY:-}" != "$NFQWS_BIN" ] || [ -z "${_NFQWS_BIN_REAL:-}" ]; then
+    _NFQWS_BIN_REAL=$(readlink -f "$NFQWS_BIN" 2>/dev/null)
+    _NFQWS_BIN_REAL_KEY="$NFQWS_BIN"
+  fi
+  bin="$_NFQWS_BIN_REAL"
   [ -n "$bin" ] || return 0
   exe=$(readlink "$pr/$pid/exe" 2>/dev/null)
   case "$exe" in *" (deleted)") exe="${exe% (deleted)}" ;; esac
-  argv=$(tr '\0' ' ' < "$pr/$pid/cmdline" 2>/dev/null)
   case "$exe" in "$bin") return 0 ;; esac
+  argv=$(tr '\0' ' ' < "$pr/$pid/cmdline" 2>/dev/null)
   case " $argv " in *" $bin "*) return 0 ;; esac
   return 1
 }
@@ -523,7 +527,25 @@ print_safe() { # <string>
 # Flash wear protection: skip disk writes if description line is already identical.
 # cat > (not mv) keeps module.prop inode, owner and mode.
 current_mode() {
-  awk '/^NFQWS_EXTRA_ARGS=/ { if (match($0, /MODE_[A-Z]*/)) print tolower(substr($0, RSTART + 5, RLENGTH - 5)); exit }' "$CONFFILE" 2>/dev/null
+  local line=""
+  local rest=""
+  while IFS= read -r line; do
+    case "$line" in
+      NFQWS_EXTRA_ARGS=*MODE_*)
+        rest="${line#*MODE_}"
+        rest="${rest%%[!A-Za-z]*}"
+        case "$rest" in
+          AUTO|auto) printf 'auto' ;;
+          ALL|all) printf 'all' ;;
+          LIST|list) printf 'list' ;;
+          CUSTOM|custom) printf 'custom' ;;
+          NONE|none) printf 'none' ;;
+          *) printf '%s' "$rest" | tr 'A-Z' 'a-z' ;;
+        esac
+        return 0
+        ;;
+    esac
+  done < "$CONFFILE" 2>/dev/null
 }
 update_description() { # running | stopped | paused <reason> | failed <msg> | disabled | ready
   local prop="$MODDIR/module.prop" d strat strat_icon mode tmp cur err

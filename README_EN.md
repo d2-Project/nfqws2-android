@@ -2,7 +2,7 @@
 
 [English](README_EN.md) | [Русский](README.md)
 
-<img align='right' src='icon.png' width='220px' alt="nfqws2-android Icon">
+<img align='right' src='webroot/icon.png' width='220px' alt="nfqws2-android Icon">
 
 Full-featured Android port of **nfqws2** ([zapret2](https://github.com/bol-van/zapret2) by bol-van) with Keenetic strategy syntax support.
 

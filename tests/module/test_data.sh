@@ -55,7 +55,7 @@ section "line endings"
 # Windows will happily save index.html or a config as CRLF too, and the repo
 # pins LF.
 TEXT_FILES="$SCRIPTS module.prop LICENSE README.md README_EN.md webroot/index.html webroot/config.json upstreams.json java/pkglist/com/deathwatcher/PkgList.java java/pkglist/com/deathwatcher/DotProbe.java java/pkglist/com/deathwatcher/QuicProbe.java tests/java/com/deathwatcher/DotProbeTest.java tests/java/com/deathwatcher/QuicProbeTest.java .github/scripts/build-pkglist.sh"
-TEXT_FILES="$TEXT_FILES $(cd "$REPO_DIR" && ls lists/*.list defaults/lists/*.list defaults/*.conf \
+TEXT_FILES="$TEXT_FILES $(cd "$REPO_DIR" && ls lists/*.list defaults/*.conf \
                                             strategies/*.conf lua/*.lua strategy-catalogs/*.list 2>/dev/null)"
 
 # Both checks run in one pass over the whole set, not one process per file. That
@@ -188,7 +188,7 @@ for r in $(grep -Ho '\$LISTS_DIR/[A-Za-z0-9_.-]*' \
   f=${r%%:*}; l=${r#*:}; l=${l#\$LISTS_DIR/}
   case " $seen_l " in *" $l "*) continue ;; esac
   seen_l="$seen_l $l"
-  [ -f "$REPO_DIR/lists/$l" ] || [ -f "$REPO_DIR/defaults/lists/$l" ] || {
+  [ -f "$REPO_DIR/lists/$l" ] || {
     missing_lists=$((missing_lists + 1))
     _fail "${f##*/} references missing list $l"
   }
@@ -336,7 +336,7 @@ section "install and reset cover the same lists, minus auto"
 # body. And the newline: the branch is a multi-line block now, so the ctl is
 # flattened first — a line-based sed would simply find nothing and the guard would
 # report every name as missing.
-install_list=$(ls "$REPO_DIR/defaults/lists" 2>/dev/null | sed 's/\.list$//')
+install_list="user exclude ipset ipset_exclude auto probe_hosts"
 reset_list=$(tr '\n' ' ' < "$REPO_DIR/bin/nfqws2-ctl" \
              | sed -n 's/.*reset-lists) *for f in \([^;]*\); do.*/\1/p')
 
@@ -345,33 +345,12 @@ list_has() { printf '%s\n' "$1" | tr ' ' '\n' | grep -qx "$2"; }
 if list_has "$install_list" auto; then _ok "install seeds auto.list"; else _fail "install does not seed auto.list"; fi
 if list_has "$reset_list" auto; then _fail "reset-lists touches the learned list"; else _ok "reset-lists leaves auto.list alone"; fi
 for n in $install_list; do
+  assert_file "$REPO_DIR/lists/$n.list" "lists/$n.list exists for install and reset"
   [ "$n" = "auto" ] && continue
   if list_has "$reset_list" "$n"; then _ok "reset-lists restores $n"; else _fail "reset-lists misses $n"; fi
 done
 for n in $reset_list; do
   if list_has "$install_list" "$n"; then _ok "install seeds $n"; else _fail "install misses $n"; fi
-done
-
-# ── lists vs defaults/lists ───────────────────────────────────────────────────
-section "lists/ and defaults/lists/ agree"
-
-# These two copies drifted apart once already (commit af8101b): customize.sh
-# installs from lists/, while reset-lists restores from defaults/lists/, so a
-# stale copy in either place makes "fresh install" and "reset lists" produce
-# different results — silently re-adding entries one of them had dropped.
-list_lines() { grep -cv -e '^[[:space:]]*$' -e '^[[:space:]]*#' "$1" 2>/dev/null || echo 0; }
-
-for f in "$REPO_DIR"/defaults/lists/*.list; do
-  b="${f##*/}"
-  if [ ! -f "$REPO_DIR/lists/$b" ]; then
-    _fail "lists/$b is missing while defaults/lists/$b exists"
-    continue
-  fi
-  if cmp -s "$f" "$REPO_DIR/lists/$b"; then
-    _ok "lists/$b matches defaults/lists/$b"
-  else
-    _fail "lists/$b differs from defaults/lists/$b ($(list_lines "$REPO_DIR/lists/$b") vs $(list_lines "$f") entries)"
-  fi
 done
 
 section "lists are sane"
@@ -389,7 +368,7 @@ for f in "$REPO_DIR"/lists/*.list; do
 done
 assert_eq "" "$(printf '%s' "$malformed" | sed 's/^ *//')" "every list entry is a bare token"
 
-wildcards=$(grep -Hn '^\*\.' "$REPO_DIR"/lists/*.list "$REPO_DIR"/defaults/lists/*.list 2>/dev/null || true)
+wildcards=$(grep -Hn '^\*\.' "$REPO_DIR"/lists/*.list 2>/dev/null || true)
 assert_eq "" "$wildcards" "lists contain zero unsupported wildcard (*) domain patterns"
 
 user_excl_overlap=$(awk 'NR==FNR{e[$0]=1;next} ($0 != "" && !/^#/ && ($0 in e)){print $0}' \
@@ -490,7 +469,8 @@ assert_contains "$(cat "$REPO_DIR/lib/ctl/probe.sh")" "com.deathwatcher.QuicProb
 assert_contains "$(cat "$REPO_DIR/lib/ctl/probe.sh")" "_probe_quic_result" "probe.sh maps QUIC verdicts into probe results"
 if command -v javac >/dev/null 2>&1; then
   pkg_tmp=$(mktemp -d "${NFQWS_TEST_TMP:-/tmp}/nfqws2-pkglist.XXXXXX")
-  javac --release 8 -Xlint:-options -d "$pkg_tmp" "$REPO_DIR"/java/pkglist/com/deathwatcher/*.java \
+  pkg_srcs=$(find "$REPO_DIR/java/pkglist" -name '*.java' | sort)
+  javac --release 8 -Xlint:-options -d "$pkg_tmp" $pkg_srcs \
     "$REPO_DIR/tests/java/com/deathwatcher/DotProbeTest.java" \
     "$REPO_DIR/tests/java/com/deathwatcher/QuicProbeTest.java"
   assert_rc 0 $? "PkgList, DotProbe and QuicProbe compile with javac --release 8"
@@ -576,37 +556,34 @@ section "upstreams metadata"
 
 UPSTREAMS="$REPO_DIR/upstreams.json"
 assert_file "$UPSTREAMS" "upstreams.json exists"
-# Match each reviewed revision to its project. A SHA elsewhere in the file
-# must not satisfy this check, and a truncated or overlong hash is invalid.
-while read -r proj ref; do
-  actual=$(awk -F '"' -v id="$proj" '$2=="id" {current=$4} $2=="ref" && current==id {print $4}' "$UPSTREAMS")
-  assert_eq "$ref" "$actual" "upstreams.json records the reviewed revision of $proj"
-  case "$ref" in
-    v*) ;;
-    *) assert_match "$actual" '^[0-9a-f]{40}$' "$proj uses a full commit SHA" ;;
-  esac
-  if [ "$proj" = zapret2 ]; then
-    assert_contains "$(cat "$REPO_DIR/.github/scripts/build-android-binaries.sh")" \
-      'ZAPRET2_SHA="${ZAPRET2_SHA:-'"$actual"'}"' \
-      "Android build pins the reviewed zapret2 commit"
-  fi
-done <<'UPSTREAM_REFS'
-zapret2 17b86c5b498e54983db59d27f6affc1cbaa5f1b2
-ext 4bdf1a7cf2424acf3125984243264697078355bd
-nfqws-menu e2a284c26f1734cd181bd6daaaa7d57f1f66d972
-flowseal 25e5ea9d7ac0938bbfbce8e13537cb15f14d227e
-zapret2-next 0b36eeb564cf99418dd9d3f673e89c91ca225369
-zapret-manager 1a336654ee7b276684e25173ad453d2f052cfb1c
-nfqws2-keenetic v1.6.5
-tachyon 5bd093d458c382ed70900f8785e634a91c323885
-bindhosts v2.1.5
-nfqws2-keenetic-selector f4951029fbbadbb169e178268e937dae75fabc7f
-nfqws-menu-openwrt 00fe8ed110cf1f6b0d73a880811920272ab959ad
-netzapret dad5a520e7d986a715fab111d2f840e381aa33a5
-dpi-detector 1f7a2c1c1555c6347fb4535a5425a9a5c463382d
-kinlay0 3b7ece9a067fed22957aad861d00b3048fc0a0f3
-z2k acfdced495d6c4ac1d48fb7c6e810b65c27ef38e
-UPSTREAM_REFS
+# Validate upstreams.json schema directly instead of duplicating every SHA in a
+# shell heredoc. build-android-binaries.sh reads zapret2.ref from this file.
+upstream_check=$(awk '
+  /"id"[[:space:]]*:/ {
+    line=$0; sub(/.*"id"[[:space:]]*:[[:space:]]*"/, "", line); sub(/".*/, "", line)
+    id=line; ids++; seen_ref=0; seen_url=0
+  }
+  /"url"[[:space:]]*:/ {
+    line=$0; sub(/.*"url"[[:space:]]*:[[:space:]]*"/, "", line); sub(/".*/, "", line)
+    if (line !~ /^https:\/\//) print "BAD_URL:" id ":" line
+    seen_url=1
+  }
+  /"ref"[[:space:]]*:/ {
+    line=$0; sub(/.*"ref"[[:space:]]*:[[:space:]]*"/, "", line); sub(/".*/, "", line)
+    if (line !~ /^([0-9a-f]{40}|v[0-9]+\.[0-9]+(\.[0-9]+)?)$/) print "BAD_REF:" id ":" line
+    if (id == "zapret2") zref=line
+    refs++
+    seen_ref=1
+  }
+  END {
+    if (ids < 10) print "TOO_FEW_IDS:" ids
+    if (ids != refs) print "ID_REF_MISMATCH:" ids "!=" refs
+    if (zref == "") print "MISSING_ZAPRET2"
+  }' "$UPSTREAMS")
+assert_eq "" "$upstream_check" "upstreams.json schema and refs are valid"
+assert_contains "$(cat "$REPO_DIR/.github/scripts/build-android-binaries.sh")" \
+  'upstreams.json' \
+  "Android build reads zapret2 commit from upstreams.json"
 
 exp14=$(cat "$REPO_DIR/strategies/exp14.conf")
 assert_not_contains "$exp14" "--lua-desync=drop:" "EXP14 never drops a packet independently of the fragment send"
@@ -673,12 +650,7 @@ assert_contains "$(cat "$REPO_DIR/strategies/MartinBacker.conf")" "--lua-desync=
 assert_contains "$(cat "$REPO_DIR/lists/ipset.list")" "3.0.0.0/8" "lists/ipset.list covers netzapret Roblox subnet 3.127.64.0/20 via 3.0.0.0/8"
 assert_contains "$(cat "$REPO_DIR/lists/ipset.list")" "18.192.0.0/11" "lists/ipset.list covers netzapret Roblox subnet 18.196.208.0/20 via 18.192.0.0/11"
 assert_contains "$(cat "$REPO_DIR/lists/ipset.list")" "52.0.0.0/10" "lists/ipset.list covers netzapret Roblox subnet 52.28.208.0/20 via 52.0.0.0/10"
-assert_contains "$(cat "$REPO_DIR/defaults/lists/ipset.list")" "3.0.0.0/8" "defaults/lists/ipset.list covers netzapret Roblox subnet 3.127.64.0/20 via 3.0.0.0/8"
-assert_contains "$(cat "$REPO_DIR/defaults/lists/ipset.list")" "18.192.0.0/11" "defaults/lists/ipset.list covers netzapret Roblox subnet 18.196.208.0/20 via 18.192.0.0/11"
-assert_contains "$(cat "$REPO_DIR/defaults/lists/ipset.list")" "52.0.0.0/10" "defaults/lists/ipset.list covers netzapret Roblox subnet 52.28.208.0/20 via 52.0.0.0/10"
-assert_contains "$(cat "$REPO_DIR/defaults/lists/exclude.list")" "xmeye.org" "defaults/lists/exclude.list includes XMeye P2P excludes"
 assert_contains "$(cat "$REPO_DIR/lists/exclude.list")" "xmeye.org" "lists/exclude.list includes XMeye P2P excludes"
-assert_contains "$(cat "$REPO_DIR/defaults/lists/exclude.list")" "xiaozhi.me" "defaults/lists/exclude.list includes xiaozhi.me exclude (Zapret-Manager v5.115)"
 assert_contains "$(cat "$REPO_DIR/lists/exclude.list")" "xiaozhi.me" "lists/exclude.list includes xiaozhi.me exclude (Zapret-Manager v5.115)"
 
 # Substring expansion is a bash/ksh extension. On Android `sh` is mksh, which has

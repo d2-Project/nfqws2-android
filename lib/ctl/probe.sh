@@ -171,38 +171,46 @@ probe_ip_vs_sni() { # <host> <kind> <curl_bin> -> prints sni_filter | ip_drop | 
 is_block_notice() { # <body_file> -> return 0 if block page/stub, 1 otherwise
   local f="$1"
   if [ ! -f "$f" ] || [ ! -s "$f" ]; then return 1; fi
-  local title
-  title=$(head -c 8192 "$f" 2>/dev/null | tr '\n\r' '  ' | awk '{
-    low = tolower($0)
-    s = index(low, "<title")
-    if (!s) exit
-    rest = substr($0, s)
-    lowr = substr(low, s)
-    gt = index(lowr, ">")
-    if (!gt) exit
-    after = substr(rest, gt + 1)
-    low_a = substr(lowr, gt + 1)
-    et = index(low_a, "</title>")
-    if (!et) exit
-    print substr(after, 1, et - 1)
-    exit
-  }' 2>/dev/null)
-  if [ -n "$title" ]; then
-    if printf '%s\n' "$title" | grep -Eqi 'blocked|заблокирован|доступ ограничен|страница заблокирована'; then
-      return 0
-    fi
-  fi
   local sz
-  sz=$(wc -c < "$f" 2>/dev/null | tr -d ' ')
-  if [ -n "$sz" ] && [ "$sz" -gt 0 ] && [ "$sz" -lt 16384 ]; then
-    if grep -qF "blocked_packages" "$f" 2>/dev/null; then
-      return 1
-    fi
-    if grep -Eqi '(заблокирован|доступ ограничен|страница заблокирована|реестр.*запрещенных|единый реестр|eais\.rkn|eais\.gov\.ru|zapret-info)' "$f" 2>/dev/null; then
-      return 0
-    fi
-  fi
-  return 1
+  sz=$(wc -c < "$f" 2>/dev/null)
+  sz="${sz#"${sz%%[! ]*}"}"
+  sz="${sz%"${sz##*[! ]}"}"
+  case "$sz" in ''|*[!0-9]*) sz=0 ;; esac
+  awk -v sz="$sz" '
+    BEGIN { head = ""; hlen = 0; body = ""; is_pkg = 0 }
+    {
+      if (hlen < 8192) {
+        chunk = $0 " "
+        need = 8192 - hlen
+        if (length(chunk) > need) chunk = substr(chunk, 1, need)
+        head = head chunk
+        hlen += length(chunk)
+      }
+      if (sz > 0 && sz < 16384) {
+        if (index($0, "blocked_packages") > 0) is_pkg = 1
+        body = body $0 "\n"
+      }
+    }
+    END {
+      low = tolower(head)
+      s = index(low, "<title")
+      if (s > 0) {
+        lowr = substr(low, s)
+        gt = index(lowr, ">")
+        if (gt > 0) {
+          la = substr(lowr, gt + 1)
+          et = index(la, "</title>")
+          if (et > 0) {
+            t = substr(la, 1, et - 1)
+            if (t ~ /blocked|заблокирован|доступ ограничен|страница заблокирована/) exit 0
+          }
+        }
+      }
+      if (sz > 0 && sz < 16384 && !is_pkg) {
+        if (tolower(body) ~ /(заблокирован|доступ ограничен|страница заблокирована|реестр.*запрещенных|единый реестр|eais\.rkn|eais\.gov\.ru|zapret-info)/) exit 0
+      }
+      exit 1
+    }' "$f" 2>/dev/null
 }
 
 # Full help includes options for protocols omitted from this build.
@@ -254,7 +262,25 @@ _probe_tls_curl() {
 }
 
 uptime_diff_ms() {
-  awk -v t0="${1:-0}" -v t1="${2:-0}" 'BEGIN { d = t1 - t0; if (d < 0) d = 0; printf "%.0f", d * 10 }'
+  local t0="${1:-0}"
+  local t1="${2:-0}"
+  local d
+  case "$t0:$t1" in
+    *[!0-9:]*|:|:*|*:)
+      awk -v t0="$t0" -v t1="$t1" 'BEGIN { d = t1 - t0; if (d < 0) d = 0; printf "%.0f", d * 10 }'
+      return 0
+      ;;
+  esac
+  while case "$t0" in 0?*) t0="${t0#0}" ;; *) false ;; esac; do :; done
+  while case "$t1" in 0?*) t1="${t1#0}" ;; *) false ;; esac; do :; done
+  d=$(( t1 - t0 ))
+  if [ "$d" -lt 0 ]; then
+    printf '0'
+  elif [ "$d" -gt 200000000 ]; then
+    awk -v t0="$t0" -v t1="$t1" 'BEGIN { d = t1 - t0; if (d < 0) d = 0; printf "%.0f", d * 10 }'
+  else
+    printf '%s' "$(( d * 10 ))"
+  fi
 }
 
 _redirect_allowed() { # <req_host> <eff_host> -> 0 if same site/sibling/declared exception
@@ -413,12 +439,19 @@ probe_attempt() { # <kind> <bin_path> <host[/path]> [proto 1=http, 2=tls1.2, 3=t
       return ;;
   esac
   t1=$(uptime_cs)
-  local redir
-  local eff_url
-  local http_code
-  redir=$(printf '%s\n' "$out" | sed -n 's/^REDIRECT_URL://p')
-  eff_url=$(printf '%s\n' "$out" | sed -n 's/^EFFECTIVE_URL://p')
-  http_code=$(printf '%s\n' "$out" | sed -n 's/^HTTP_CODE://p')
+  local redir=""
+  local eff_url=""
+  local http_code=""
+  local _pl
+  while IFS= read -r _pl; do
+    case "$_pl" in
+      REDIRECT_URL:*) redir="${_pl#REDIRECT_URL:}" ;;
+      EFFECTIVE_URL:*) eff_url="${_pl#EFFECTIVE_URL:}" ;;
+      HTTP_CODE:*) http_code="${_pl#HTTP_CODE:}" ;;
+    esac
+  done <<EOF
+$out
+EOF
   case "$redir" in
     *rkn.gov.ru*|*eais.*|*warning.rt.ru*|*blackhole*|*zapret*|https:///*)
       rm -f "$tmp_body" "$jar"

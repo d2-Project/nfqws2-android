@@ -47,7 +47,7 @@ sync_lists_and_blobs() {
     mkdir -p "$LISTS_DIR" "$CONFDIR" "$LOG_DIR" "$STATE_DIR" "$CONFDIR/strategy-catalogs" "$CONFDIR/strategies/replaced" 2>/dev/null
   fi
 
-  for sdir in "$MODDIR/lists" "$MODDIR/defaults/lists"; do
+  for sdir in "$MODDIR/lists"; do
     if [ -d "$sdir" ]; then
       for f in "$sdir"/*; do
         [ -f "$f" ] || continue
@@ -376,11 +376,35 @@ rewrite_keenetic_paths() {
 
 norm_args() {
   [ -n "$1" ] || return 0
-  print_safe "$1" \
-    | sed -e 's/^[[:space:]]*#.*$//' -e 's/\\//g' \
-    | awk '{ for (i=1; i<=NF; i++) if ($i !~ /^--fastpath-workaround(=|$)/) printf "%s ", $i } END { print "" }' \
-    | rewrite_keenetic_paths \
-    | sed -e 's/  */ /g; s/^ //; s/ $//'
+  local t_lua="${LUA_DIR%/}"
+  local t_blobs="${BLOBS_DIR%/}"
+  local t_lists="${LISTS_DIR%/}"
+  local t_conf="${CONFDIR%/}"
+  local t_log="${LOG_DIR%/}"
+  print_safe "$1" | awk \
+    -v t_lua="$t_lua" -v t_blobs="$t_blobs" -v t_lists="$t_lists" \
+    -v t_conf="$t_conf" -v t_log="$t_log" '
+    {
+      if ($0 ~ /^[[:space:]]*#/) next
+      gsub(/\\/, "")
+      for (i = 1; i <= NF; i++) {
+        tok = $i
+        if (tok ~ /^--fastpath-workaround(=|$)/) continue
+        gsub(/\/opt\/zapret2\/lua/, t_lua, tok)
+        gsub(/\/opt\/zapret2\/files\/fake/, t_blobs, tok)
+        gsub(/\/opt\/zapret2\/blobs/, t_blobs, tok)
+        gsub(/\/opt\/zapret2\/lists/, t_lists, tok)
+        gsub(/\/opt\/zapret2/, t_conf, tok)
+        gsub(/\/opt\/var\/log\/zapret2\.log/, t_log "/nfqws2.log", tok)
+        gsub(/\/opt\/etc\/nfqws2\/lua/, t_lua, tok)
+        gsub(/\/opt\/etc\/nfqws2\/blobs/, t_blobs, tok)
+        gsub(/\/opt\/etc\/nfqws2\/lists/, t_lists, tok)
+        gsub(/\/opt\/etc\/nfqws2/, t_conf, tok)
+        gsub(/\/opt\/var\/log/, t_log, tok)
+        out = out (out == "" ? "" : " ") tok
+      }
+    }
+    END { if (out != "") print out }'
 }
 
 # Calls bypass profile with Meta and Telegram networks interpolated
@@ -654,13 +678,20 @@ validate_conf_file() { # <conf_file> [args_out_file]
     . "$f" >/dev/null 2>&1 || { echo "Ошибка синтаксиса в $f"; exit 1; }
     set_defaults
     err=$(validate_args_conf) || { echo "$err"; exit 1; }
+    local ipset_nonempty=0
+    if [ -n "$NFQWS_ARGS_IPSET" ] && [ -s "$LISTS_DIR/ipset.list" ] && \
+       awk '/^[[:space:]]*(#|$)/ { next } { found = 1; exit } END { exit !found }' "$LISTS_DIR/ipset.list" 2>/dev/null; then
+      ipset_nonempty=1
+    fi
     local args
     args=$(NFQWS_VALIDATE_ALL=1 _startup_args)
     dry_run_check "$args" || exit 1
     if [ -n "$args_out" ]; then
-      # Reuse runtime args without NFQWS_VALIDATE_ALL so empty ipset.list does not
-      # create extra runtime profiles via SVC_ARGS_READY=1.
-      args=$(_startup_args)
+      # Reuse validated args whenever NFQWS_VALIDATE_ALL could not have changed the
+      # ipset profile (no NFQWS_ARGS_IPSET or non-empty ipset.list).
+      if [ -n "$NFQWS_ARGS_IPSET" ] && [ "$ipset_nonempty" = "0" ]; then
+        args=$(_startup_args)
+      fi
       print_safe "$args" > "$args_out" 2>/dev/null || true
     fi
   )
@@ -947,9 +978,11 @@ import_safe_name() {
 
 list_imports() {
   local f
+  local n
   for f in "$IMPORTS_DIR"/*.conf; do
     [ -f "$f" ] || continue
-    basename "$f" .conf
+    n="${f##*/}"
+    printf '%s\n' "${n%.conf}"
   done | sort
 }
 
@@ -961,14 +994,29 @@ STRATEGY_KEYS="NFQWS_BASE_ARGS NFQWS_ARGS NFQWS_ARGS_QUIC NFQWS_ARGS_UDP NFQWS_A
 # (option names are strings in it); if the binary isn't nfqws2 (no "lua-desync"),
 # nothing is stripped.
 unsupported_opts() { # <file>
-  local n
+  local n tmp_f hit_f
   if ! grep -qF lua-desync "$NFQWS_BIN" 2>/dev/null || ! grep -qF filter-tcp "$NFQWS_BIN" 2>/dev/null; then
     return 0
   fi
-  grep -v '^[[:space:]]*#' "$1" 2>/dev/null | grep -oE -e '(^|[[:space:]"])--[A-Za-z0-9][A-Za-z0-9-]*' | sed 's/^.*--//' | sort -u |
-  while IFS= read -r n; do
-    ! grep -qF -e "$n" "$NFQWS_BIN" 2>/dev/null && echo "$n"
-  done
+  tmp_f="$STATE_DIR/uopts.$$.$(rand_hex)"
+  hit_f="$tmp_f.hit"
+  grep -v '^[[:space:]]*#' "$1" 2>/dev/null \
+    | grep -oE -e '(^|[[:space:]"])--[A-Za-z0-9][A-Za-z0-9-]*' \
+    | sed 's/^.*--//' | sort -u > "$tmp_f"
+  if [ ! -s "$tmp_f" ]; then
+    rm -f "$tmp_f"
+    return 0
+  fi
+  if grep -aFo -f "$tmp_f" "$NFQWS_BIN" > "$hit_f" 2>/dev/null; then
+    awk 'NR==FNR { ok[$0]=1; next } !($0 in ok) { print }' "$hit_f" "$tmp_f"
+  else
+    while IFS= read -r n; do
+      if ! grep -qF -e "$n" "$NFQWS_BIN" 2>/dev/null; then
+        printf '%s\n' "$n"
+      fi
+    done < "$tmp_f"
+  fi
+  rm -f "$tmp_f" "$hit_f"
 }
 
 # Remove listed --name[=value] options from a config, merging orphaned quotes and
@@ -1015,7 +1063,11 @@ normalize_import() { # <import file> -> stdout
   [ -f "$src" ] || return 1
   tr -d '\r' < "$src" | rewrite_keenetic_paths refs > "$clean"
   local bad
-  bad=$(unsupported_opts "$clean" | tr '\n' ' ')
+  bad=$(unsupported_opts "$clean")
+  if [ -n "${NFQWS_IMPORT_BAD_OUT:-}" ]; then
+    printf '%s\n' "$bad" | grep -v '^$' > "$NFQWS_IMPORT_BAD_OUT" 2>/dev/null || true
+  fi
+  bad=$(printf '%s' "$bad" | tr '\n' ' ')
   if [ -n "$bad" ]; then
     if strip_opts "$bad" < "$clean" > "$clean.s"; then
       mv -f "$clean.s" "$clean" || rm -f "$clean.s"

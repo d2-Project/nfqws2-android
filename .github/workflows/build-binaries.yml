@@ -23,20 +23,36 @@ jobs:
       - uses: actions/checkout@v6
 
       - name: Install host build tools
+        if: matrix.abi == 'android-arm' || matrix.abi == 'android-x86'
         run: |
           sudo dpkg --add-architecture i386
           sudo apt-get update -qq
-          sudo apt-get install -y gcc-multilib libcap-dev
+          sudo apt-get install -y gcc-multilib
 
-      - name: Cache build dependencies
+      - name: Resolve zapret2 commit and NDK version
+        id: meta
+        run: |
+          echo "sha=$(python3 -c "import json; print(next(p['ref'] for p in json.load(open('upstreams.json'))['projects'] if p['id']=='zapret2'))")" >> "$GITHUB_OUTPUT"
+          ndk="${ANDROID_NDK_HOME:-${ANDROID_NDK_LATEST_HOME:-unknown}}"
+          echo "ndk=$(basename "$ndk")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache build dependency tarballs
         uses: actions/cache@v4
         with:
           path: ~/.cache/nfqws2-sources
-          key: ${{ runner.os }}-nfqws2-src-v1-${{ hashFiles('.github/scripts/build-android-binaries.sh') }}
+          key: ${{ runner.os }}-nfqws2-src-v3-${{ steps.meta.outputs.sha }}-luajit2.1-20250826-mnl1.0.5-nfnl1.0.2-nfq1.0.5-elf3.0.1
+
+      - name: Cache compiled static deps (${{ matrix.abi }})
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/nfqws2-deps/${{ matrix.abi }}
+          key: ${{ runner.os }}-nfqws2-deps-v1-${{ matrix.abi }}-${{ steps.meta.outputs.ndk }}-${{ hashFiles('.github/patches/libnetfilter_queue-android.patch', '.github/patches/libnfnetlink-android.patch') }}-luajit2.1-20250826-mnl1.0.5-nfnl1.0.2-nfq1.0.5
 
       - name: Build nfqws2 for ${{ matrix.abi }}
         env:
           NFQWS_SRC_CACHE: ~/.cache/nfqws2-sources
+          NFQWS_DEPS_CACHE: ~/.cache/nfqws2-deps
+          ZAPRET2_SHA: ${{ steps.meta.outputs.sha }}
         run: |
           bash .github/scripts/build-android-binaries.sh "${{ matrix.abi }}"
 

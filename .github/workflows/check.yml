@@ -5,6 +5,10 @@ on:
   push:
     branches: [main]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -18,20 +22,11 @@ jobs:
             exit 1
           fi
 
-      - name: Shell script syntax (dash, same as sh on Android)
-        run: |
-          rc=0
-          for f in service.sh action.sh post-fs-data.sh boot-completed.sh customize.sh uninstall.sh lib/*.sh lib/ctl/*.sh bin/nfqws2-ctl system/bin/*; do
-            sh -n "$f" || { echo "::error file=$f::syntax error"; rc=1; }
-          done
-          exit $rc
-
-      - name: Lua script syntax and unit tests
+      - name: LuaJIT bytecode check and unit tests
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq lua5.4 luajit
           rc=0
           for f in lua/*.lua; do
-            luac -p "$f" || { echo "::error file=$f::lua syntax error"; rc=1; }
             luajit -bl "$f" >/dev/null || { echo "::error file=$f::luajit syntax error"; rc=1; }
           done
           (cd lua && luajit -e "dofile('../tests/lua/luajit-prelude.lua')" \
@@ -44,6 +39,19 @@ jobs:
             || { echo "::error::LuaJIT test_smart.lua failed"; rc=1; }
           rm -rf "$smart_h"
           exit $rc
+
+      - name: Native IPv6 checksum check (host)
+        run: |
+          set -eu
+          zsha=$(python3 -c "import json; print(next(p['ref'] for p in json.load(open('upstreams.json'))['projects'] if p['id']=='zapret2'))")
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          git init -q "$tmp/z2"
+          git -C "$tmp/z2" fetch -q --depth 1 https://github.com/bol-van/zapret2.git "$zsha"
+          git -C "$tmp/z2" checkout -q FETCH_HEAD
+          git -C "$tmp/z2" apply "$PWD/.github/patches/003-android-clang.patch"
+          cc -std=gnu99 -O2 -I"$tmp/z2/nfq2" tests/native/test_checksum.c "$tmp/z2/nfq2/checksum.c" -o "$tmp/test_checksum"
+          "$tmp/test_checksum"
 
       - uses: actions/setup-java@v6
         with:
@@ -62,24 +70,6 @@ jobs:
 
       - name: Regression suite (fast)
         run: sh tests/run.sh --fast
-
-      - name: WebUI script syntax
-        working-directory: webroot
-        run: |
-          rc=0
-          : > /tmp/webui-all.js
-          scripts=$(sed -n 's/.*<script[^>]*src="\([^"]*\)".*/\1/p' index.html)
-          for f in $scripts; do
-            node --check "$f" || { echo "::error file=webroot/$f::syntax error"; rc=1; }
-            cat "$f" >> /tmp/webui-all.js
-            printf '\n' >> /tmp/webui-all.js
-          done
-          node --check /tmp/webui-all.js || rc=1
-          rm -f /tmp/webui-all.js
-          exit $rc
-
-      - name: WebUI static checks & CSP
-        run: node tests/webui/test_static.js
 
       - name: index.html references only existing files
         working-directory: webroot

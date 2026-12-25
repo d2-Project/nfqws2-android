@@ -45,7 +45,7 @@ fi
 SANDBOX=$(mktemp -d "${NFQWS_TEST_TMP:-/tmp}/nfqws2-pack.XXXXXX") || exit 1
 SANDBOX=$(cd "$SANDBOX" && pwd)
 
-MODULE_FILES="action.sh boot-completed.sh customize.sh post-fs-data.sh service.sh uninstall.sh module.prop icon.png LICENSE README.md README_EN.md changelog.md"
+MODULE_FILES="action.sh boot-completed.sh customize.sh post-fs-data.sh service.sh uninstall.sh module.prop LICENSE README.md README_EN.md changelog.md"
 MODULE_DIRS="META-INF bin $([ -d "$REPO_DIR/binaries" ] && echo binaries) blobs defaults lib lists lua strategies strategy-catalogs system webroot"
 
 # ── builder ───────────────────────────────────────────────────────────────────
@@ -83,13 +83,13 @@ import io, os, sys, zipfile
 from pathlib import Path
 archive = zipfile.ZipFile(sys.argv[1])
 names = set(archive.namelist())
-for n in ('module.prop', 'icon.png', 'customize.sh', 'post-fs-data.sh', 'service.sh', 'action.sh', 'boot-completed.sh', 'uninstall.sh',
+for n in ('module.prop', 'customize.sh', 'post-fs-data.sh', 'service.sh', 'action.sh', 'boot-completed.sh', 'uninstall.sh',
           'META-INF/com/google/android/update-binary', 'META-INF/com/google/android/updater-script',
           'bin/nfqws2-ctl', 'system/bin/nfqws2-ctl', 'lib/common.sh',
           'lib/core.sh', 'lib/conf.sh', 'lib/fw.sh', 'lib/bench.sh', 'lib/net.sh',
           'lib/probe.sh', 'lib/system.sh',
           'lib/ctl/core.sh', 'lib/ctl/conf.sh', 'lib/ctl/catalog.sh', 'lib/ctl/status.sh',
-          'lib/ctl/lint.sh', 'lib/ctl/logs.sh', 'lib/ctl/probe.sh', 'lib/ctl/smart.sh', 'lib/ctl/bench.sh',
+          'lib/ctl/lint.sh', 'lib/ctl/logs.sh', 'lib/ctl/probe.sh', 'lib/ctl/smart.sh', 'lib/ctl/bench.sh', 'lib/ctl/xray.sh',
           'defaults/nfqws2.conf',
           'webroot/index.html', 'webroot/config.json'):
     print(('OK  ' if n in names else 'MISSING ') + n)
@@ -171,15 +171,18 @@ section "no zapret 1 parameters in zapret2 strategies"
 # altorder=1 and fool=ts from zapret 1 ignored by zapret2; migrated to hostfakesplit_alt
 assert_eq "" "$(grep -n -- "--lua-desync=[^ ]*:\(altorder\|fool\)=" "$REPO_DIR"/strategies/*.conf)" "no altorder= or fool= in lua-desync"
 assert_contains "$(grep -c 'hostfakesplit_alt:' "$REPO_DIR/strategies/smart.conf")" "2" "smart mode: Youtube_circular #8 and eduncey #4 use hostfakesplit_alt"
-assert_contains "$(cat "$REPO_DIR/lua/zapret-smart.lua")" "function hostfakesplit_alt(ctx, desync)" "which lives in zapret-smart.lua, loaded with any strategy"
+assert_contains "$(cat "$REPO_DIR/lua/zapret-antidpi.lua")" "function hostfakesplit_alt(ctx, desync)" "which lives in zapret-antidpi.lua, loaded with any strategy"
 
 section "CI workflows and customize.sh include META-INF and post-fs-data.sh"
+pkg_sh=$(cat "$REPO_DIR/.github/scripts/package-module.sh")
+assert_contains "$pkg_sh" "META-INF" "package-module.sh packages META-INF"
+assert_contains "$pkg_sh" "post-fs-data.sh" "package-module.sh packages post-fs-data.sh"
+assert_contains "$pkg_sh" "bin/pkglist" "package-module.sh verifies bin/pkglist.jar in archive"
+assert_contains "$pkg_sh" "lib/ctl/xray" "package-module.sh verifies lib/ctl/xray.sh in archive"
 for wf in "$REPO_DIR/.github/workflows/release.yml" "$REPO_DIR/.github/workflows/ci.yml"; do
   [ -f "$wf" ] || continue
-  assert_contains "$(cat "$wf")" "META-INF" "${wf##*/} packages META-INF"
-  assert_contains "$(cat "$wf")" "post-fs-data.sh" "${wf##*/} packages post-fs-data.sh"
+  assert_contains "$(cat "$wf")" "package-module.sh" "${wf##*/} uses package-module.sh"
   assert_contains "$(cat "$wf")" "build-pkglist" "${wf##*/} builds pkglist.jar inline in CI"
-  assert_contains "$(cat "$wf")" "bin/pkglist" "${wf##*/} verifies bin/pkglist.jar in archive"
 done
 assert_contains "$(cat "$REPO_DIR/.github/workflows/check.yml")" "build-pkglist.sh" "check.yml verifies PkgList compilation"
 assert_contains "$(cat "$REPO_DIR/customize.sh")" "post-fs-data.sh" "customize.sh sets permissions on post-fs-data.sh"

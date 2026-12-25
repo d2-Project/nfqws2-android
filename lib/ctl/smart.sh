@@ -47,22 +47,34 @@ cmd_smart_status() { # [network — whose stats to display; defaults to active n
       f="$SMART_DIR/$id.tsv"
       [ "$first" = 1 ] || printf ','
       first=0
-      printf '{"id":"%s","label":"%s",%s,"current":%s}' "$id" "$(json_str "$label")" \
-        "$( { [ -f "$f" ] && head -n 1 "$f" | grep -q '^#v[234]' && cat "$f"; } | awk -F'\t' '
+      local net_stats=""
+      local _empty_stats='"sites":0,"ok":0,"err":0'
+      if [ -f "$f" ]; then
+        net_stats=$(awk -F'\t' '
           function sum(s,   a, k, i, p, r) { r = 0; k = split(s, a, ","); for (i = 1; i <= k; i++) { split(a[i], p, ":"); r += p[2] } return r }
+          NR == 1 { if ($0 !~ /^#v[234]/) exit; next }
           !/^#/ { o = sum($4); e = sum($5); if (o >= 0.5) n++; ok += o; err += e }
-          END { printf "\"sites\":%d,\"ok\":%d,\"err\":%d", n, ok + 0.5, err + 0.5 }')" \
+          END { printf "\"sites\":%d,\"ok\":%d,\"err\":%d", n, ok + 0.5, err + 0.5 }' "$f" 2>/dev/null)
+      fi
+      printf '{"id":"%s","label":"%s",%s,"current":%s}' "$id" "$(json_str "$label")" \
+        "${net_stats:-$_empty_stats}" \
         "$(if [ "$id" = "$net" ] || { [ "$off" = 1 ] && [ "$id" = "$last" ]; }; then echo 1; else echo 0; fi)"
     done < "$SMART_DIR/nets.tsv"
   fi
   printf '],'
   # Strategy variants per network (ok, err, site count) and failing hosts
   f="$SMART_DIR/$view.tsv"
-  if smart_valid_net "$view" && [ -f "$f" ] && head -n 1 "$f" | grep -q '^#v[234]'; then
+  local smart_hdr=""
+  local smart_ok_hdr=0
+  [ -f "$f" ] && IFS= read -r smart_hdr < "$f" 2>/dev/null
+  case "$smart_hdr" in \#v2*|\#v3*|\#v4*) smart_ok_hdr=1 ;; esac
+  if smart_valid_net "$view" && [ "$smart_ok_hdr" = "1" ]; then
 # Exclude false-positive non-DPI flags from legacy formats
     local v3=0
-    head -n 1 "$f" | grep -q '^#v4' && v3=1
-    smart_conf_names_tsv | cat - "$f" | awk -F'\t' -v now="$(date +%s)" -v v3="$v3" '
+    case "$smart_hdr" in \#v4*) v3=1 ;; esac
+    local _sn_tmp="$STATE_DIR/smart_names.$$"
+    smart_conf_names_tsv > "$_sn_tmp"
+    awk -F'\t' -v now="$(date +%s)" -v v3="$v3" '
         function get(s, v,   a, k, i, p) { k = split(s, a, ","); for (i = 1; i <= k; i++) { split(a[i], p, ":"); if (p[1] == v) return p[2] } return 0 }
         function add(s, arr, slot,   a, k, i, p) { k = split(s, a, ","); for (i = 1; i <= k; i++) { split(a[i], p, ":"); arr[slot "|" p[1]] += p[2]; seen[slot "|" p[1]] = 1 } }
         function q(s) { gsub(/[[:cntrl:]"\\]/, "", s); return s }
@@ -109,7 +121,8 @@ cmd_smart_status() { # [network — whose stats to display; defaults to active n
           printf "],\"nodpi\":["
           for (i = 1; i <= nq && i <= 30; i++) printf "%s\"%s\"", (i > 1 ? "," : ""), q(qh[i])
           printf "],\"acc\":{\"ok\":%d,\"err\":%d}", aok + 0.5, aerr + 0.5
-        }'
+        }' "$_sn_tmp" "$f"
+    rm -f "$_sn_tmp"
   else
     printf '"top":{},"problems":[],"nodpi":[],"acc":{"ok":0,"err":0}'
   fi

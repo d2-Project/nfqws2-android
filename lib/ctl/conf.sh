@@ -47,7 +47,8 @@ list_strategies() {
   local mod
   for f in "$STRATEGIES_DIR"/*.conf "$USER_STRATEGIES_DIR"/*.conf; do
     [ -f "$f" ] || continue
-    basename "$f" .conf
+    n="${f##*/}"
+    printf '%s\n' "${n%.conf}"
   done | sort -u | while IFS= read -r n; do
     [ -n "$n" ] || continue
     kind=user; mod=0
@@ -191,25 +192,35 @@ cmd_import_add() { # $1 = name, $2 = path to content file
   local n=1
   while [ -f "$dst" ]; do dst="$IMPORTS_DIR/${safe}_$n.conf"; n=$((n + 1)); done
   # Imported strategy normalized to builtin format (see normalize_import);
-  if ! normalize_import "$src" > "$dst" || ! grep -q '^NFQWS_ARGS=' "$dst" || ! validate_conf "$dst" >/dev/null 2>&1; then
-    rm -f "$dst"
+  # Save unsupported options reported during normalize_import to avoid rescanning nfqws2.
+  local bad_file="$STATE_DIR/import_bad.$$.$(rand_hex)"
+  rm -f "$bad_file"
+  if ! NFQWS_IMPORT_BAD_OUT="$bad_file" normalize_import "$src" > "$dst" || ! grep -q '^NFQWS_ARGS=' "$dst" || ! validate_conf "$dst" >/dev/null 2>&1; then
+    rm -f "$dst" "$bad_file"
     echo "Не удалось привести конфиг к виду стратегии" >&2
     return 1
   fi
   # Paths are rewritten by normalize_import, so keenetic-style references to the
   # module are fine; anything still outside the module would run foreign Lua as root.
   if ! err=$(conf_trusted_paths_ok "$dst" 2>&1); then
-    rm -f "$dst"
+    rm -f "$dst" "$bad_file"
     echo "$(M 'Конфиг ссылается за пределы модуля:' 'The config points outside the module:') $err" >&2
     return 1
   fi
   chmod 0644 "$dst"
-  echo "$(basename "$dst" .conf)"
+  local imp_name="${dst##*/}"
+  imp_name="${imp_name%.conf}"
+  echo "$imp_name"
 # Second line: removed unsupported parameters during import for WebUI display
-  local bad
-  bad=$(unsupported_opts "$src" | sed 's/^/--/' | tr '\n' ' ' | sed 's/ $//')
+  local bad=""
+  if [ -f "$bad_file" ]; then
+    bad=$(sed 's/^/--/' "$bad_file" | tr '\n' ' ' | sed 's/ $//')
+    rm -f "$bad_file"
+  else
+    bad=$(unsupported_opts "$src" | sed 's/^/--/' | tr '\n' ' ' | sed 's/ $//')
+  fi
   if [ -n "$bad" ]; then
-    log_msg "Import «$(basename "$dst" .conf)»: removed parameters not supported in this nfqws2 build: $bad" >/dev/null
+    log_msg "Import «$imp_name»: removed parameters not supported in this nfqws2 build: $bad" >/dev/null
     printf 'removed\t%s\n' "$bad"
   fi
 }

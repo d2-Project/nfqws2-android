@@ -7,6 +7,10 @@ on:
         description: Release tag (for example v1.5.1)
         required: true
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -26,16 +30,7 @@ jobs:
         run: |
           set -eu
           git fetch --tags --force
-          code=$(git show "$TAG:module.prop" | sed -n 's/^versionCode=//p' | tr -d '\r')
-          ver=$(git show "$TAG:module.prop" | sed -n 's/^version=//p' | tr -d '\r')
-          [ -n "$code" ] || { echo "::error::module.prop on $TAG has no versionCode"; exit 1; }
-          rel=$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/$TAG")
-          zip=$(printf '%s' "$rel" | jq -r '[.assets[] | select(.name | endswith(".zip")) | .browser_download_url][0] // empty')
-          [ -n "$zip" ] || zip="https://github.com/${GITHUB_REPOSITORY}/releases/download/$TAG/nfqws2-android-$TAG.zip"
-          jq -n --arg v "$ver" --argjson c "$code" --arg z "$zip" \
-                --arg l "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/changelog.md" \
-                '{version: $v, versionCode: $c, zipUrl: $z, changelog: $l}' > update.json
-          cat update.json
+          bash .github/scripts/update-json.sh "$TAG" "" "$TAG"
 
       - name: Commit to main
         run: |

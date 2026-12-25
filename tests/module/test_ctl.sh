@@ -219,7 +219,7 @@ assert_eq "0" "$(list_count "$CONFDIR/lists/auto.list")" "auto.list is emptied"
 
 ctl reset-lists
 assert_rc 0 "$ctl_rc" "reset-lists works"
-assert_eq "$(list_count "$MODDIR/defaults/lists/user.list")" "$(list_count "$CONFDIR/lists/user.list")" \
+assert_eq "$(list_count "$MODDIR/lists/user.list")" "$(list_count "$CONFDIR/lists/user.list")" \
   "user.list is back to the shipped default"
 
 # ── config ────────────────────────────────────────────────────────────────────
@@ -1372,7 +1372,7 @@ for yw in youtube_ws youtube_ws2; do
   assert_not_contains "$yw_args" "--lua-desync=wssize:" "$yw avoids a second window rewrite"
 done
 ctl reset-lists >/dev/null 2>&1
-cp -f "$REPO_DIR/defaults/lists/auto.list" "$LISTS_DIR/auto.list"
+cp -f "$REPO_DIR/lists/auto.list" "$LISTS_DIR/auto.list"
 ctl lint-lists >/dev/null 2>&1
 assert_rc 0 "$ctl_rc" "lint-lists passes on updated lists"
 ctl set-strategy default >/dev/null 2>&1
@@ -2803,7 +2803,7 @@ assert_not_contains "$live_argv" "--dry-run" "MOCK_NFQWS_ARGS_FILE captured live
 assert_not_contains "$live_argv" "--ipset=" "set-strategy restart omits --ipset when ipset.list is empty"
 assert_not_contains "$(cat "$ARGS_FILE" 2>/dev/null || true)" "--ipset=" "ARGS_FILE omits --ipset when ipset.list is empty"
 svc stop >/dev/null 2>&1 || true
-cp -f "$MODDIR/defaults/lists/ipset.list" "$LISTS_DIR/ipset.list" 2>/dev/null || true
+cp -f "$MODDIR/lists/ipset.list" "$LISTS_DIR/ipset.list" 2>/dev/null || true
 
 # 3. add-domain logs multiple domains accurately instead of mistaking $3 for a list name
 : > "$CONFDIR/logs/service.log"
