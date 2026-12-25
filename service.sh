@@ -89,6 +89,9 @@ dir_lock_acquire() { # <lock_dir> [max ticks of 0.2s]
   if mkdir "$lock" 2>/dev/null; then return 0; fi
   if [ -n "$(find "$lock" -maxdepth 0 -mmin +2 2>/dev/null)" ]; then
     reap="${lock}.reap"
+    if [ -d "$reap" ] && [ -n "$(find "$reap" -maxdepth 0 -mmin +2 2>/dev/null)" ]; then
+      rmdir "$reap" 2>/dev/null || true
+    fi
     if mkdir "$reap" 2>/dev/null; then
       [ -n "$(find "$lock" -maxdepth 0 -mmin +2 2>/dev/null)" ] && rmdir "$lock" 2>/dev/null
       rmdir "$reap" 2>/dev/null || true
@@ -476,7 +479,7 @@ replace_daemon() {
       printf '%s\n' "$gate_tok" > "$STATE_DIR/rollback_armed" || return 1
       local gate_pid
       gate_pid=$(cat "$PIDFILE" 2>/dev/null)
-      ( sleep 5; verify_replacement "$gate_tok" "$base_ok" "$identity" "$gate_pid" ) >/dev/null 2>&1 &
+      ( sleep 5; verify_replacement "$gate_tok" "$base_ok" "$identity" "$gate_pid" ) </dev/null >/dev/null 2>&1 &
     fi
 
     return 0
@@ -687,6 +690,7 @@ smartkill() {
       if ! dev_idle || [ -f "$NIGHT_FILE" ]; then
         learn_at=$((up + every))
         if [ -z "$lp_pid" ] || ! kill -0 "$lp_pid" 2>/dev/null; then
+          [ -n "$lp_pid" ] && wait "$lp_pid" 2>/dev/null || true
           sh "$MODDIR/bin/nfqws2-ctl" smart-learn-once </dev/null >/dev/null 2>&1 &
           lp_pid=$!
         fi
@@ -712,7 +716,10 @@ smartkill() {
   smartkill_exit
 }
 smartkill_exit() {
-  [ -n "$lp_pid" ] && kill "$lp_pid" 2>/dev/null
+  if [ -n "$lp_pid" ]; then
+    kill_descendants "$lp_pid" 2>/dev/null || kill "$lp_pid" 2>/dev/null || true
+    wait "$lp_pid" 2>/dev/null || true
+  fi
   smartkill_chain del 2>/dev/null
   [ "$(cat "$SK_PIDFILE" 2>/dev/null)" = "$$" ] && rm -f "$SK_PIDFILE"
   rm -f "$STATE_DIR/conf_seen.$$"
@@ -939,6 +946,7 @@ netwatch() {
     fi
   done
   kill -TERM "$mon" "$reader" "$sp" 2>/dev/null
+  wait "$mon" "$reader" "$sp" 2>/dev/null || true
   rm -f "$WN_PIDFILE" "$fifo" "$STATE_DIR/conf_seen.$$"
 }
 
@@ -1061,6 +1069,10 @@ watchdog() {
       _run=0
       is_running && _run=1
     fi
+    local _rot_every=25
+    if [ "$LOG_LEVEL" = "1" ]; then _rot_every=10; fi
+    if [ $((tick % _rot_every)) -eq 0 ]; then rotate_logs; fi
+
     [ "$WATCHDOG" = "1" ] || continue
     [ -f "$DESIRED_FILE" ] || continue
 
@@ -1122,7 +1134,6 @@ watchdog() {
       log_msg "watchdog: iptables rules flushed by system — restoring"
       ( firewall_apply_locked )
     fi
-    [ $((tick % 25)) -eq 0 ] && rotate_logs
 
     # periodic background updates for smart mode (every ~5 min when active)
     if [ "$per" = 20 ] && [ $((tick % 15)) -eq 0 ] && smart_active; then
@@ -1376,8 +1387,8 @@ case "$1" in
       stop >/dev/null 2>&1
     fi
     [ -n "$bid" ] && echo "$bid" > "$STATE_DIR/boot_id"
-    rm -f "$HOME_PAUSED_FILE" "$HOME_OVERRIDE_FILE" "$SK_PIDFILE" "$STATE_DIR"/conf_seen.*
-    rmdir "$STATE_DIR/home.lock" 2>/dev/null
+    rm -f "$HOME_PAUSED_FILE" "$HOME_OVERRIDE_FILE" "$SK_PIDFILE" "$STATE_DIR"/conf_seen.* "$STATE_DIR/netwatch.fifo" "$STATE_DIR"/probe.ck.* 2>/dev/null || true
+    rm -rf "$STATE_DIR"/*.lock "$STATE_DIR"/*.lock.reap "$STATE_DIR"/.cap_cache.lock 2>/dev/null || true
     update_description ready
     apply_stealth_hiding >/dev/null 2>&1 || true
     until [ "$(getprop sys.boot_completed 2>/dev/null)" = "1" ]; do sleep 3; done

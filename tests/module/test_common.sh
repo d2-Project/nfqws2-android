@@ -324,7 +324,7 @@ reload_conf
 args=$(_startup_args)
 assert_contains "$args" "--user=root" "passes the configured user"
 assert_contains "$args" "--qnum=300" "passes the queue number"
-assert_contains "$args" "--debug=@$NFQWS_LOG" "LOG_LEVEL=0 logs to nfqws2.log"
+assert_not_contains "$args" "--debug=" "LOG_LEVEL=0 omits packet-level --debug log"
 assert_not_contains "$args" "--bind-fix4" "no bind-fix without ISP_INTERFACE"
 assert_contains "$args" "--ipset=$LISTS_DIR/ipset.list" "ipset block appears when ipset.list is populated"
 assert_contains "$args" "--hostlist-exclude=$LISTS_DIR/exclude.list --ipset-ip=0.0.0.0" "ipset block carries exclude.list exclusion"

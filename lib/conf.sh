@@ -76,6 +76,7 @@ archive_replaced_preset() {
   local rep_dir="$CONFDIR/strategies/replaced"
   mkdir -p "$rep_dir" 2>/dev/null
   cp -f "$p" "$rep_dir/${bname%.conf}.$ts.conf" 2>/dev/null || true
+  ls -1t "$rep_dir"/*.conf 2>/dev/null | tail -n +11 | while IFS= read -r old; do rm -f "$old"; done
 }
 
 catalog_file() { # <category>
@@ -613,8 +614,6 @@ _startup_args() {
 
   if [ "$LOG_LEVEL" = "1" ]; then
     args="--debug=@$LOG_DIR/nfqws2-debug.log $args"
-  else
-    args="--debug=@$NFQWS_LOG $args"
   fi
 
   args="$args $base"

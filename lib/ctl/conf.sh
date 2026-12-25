@@ -276,14 +276,18 @@ cmd_list_apps() {
     mkdir -p "$STATE_DIR" 2>/dev/null
     local tmp="$cache.tmp.$$"
     rm -f "$tmp" 2>/dev/null
+    trap 'rm -f "$tmp" 2>/dev/null' EXIT
+    trap 'exit 130' INT TERM
     CLASSPATH="$target" app_process /system/bin com.deathwatcher.PkgList --out "$tmp" --apps-list "$CONFDIR/apps.list" >/dev/null 2>&1
     # an empty "[]" or truncated JSON from a failed reflection run must not replace a valid cache
     if [ -s "$tmp" ] && grep -q '^\[' "$tmp" 2>/dev/null && grep -q '"pkg"' "$tmp" 2>/dev/null && tail -n 1 "$tmp" | grep -q '^\][[:space:]]*$'; then
       mv -f "$tmp" "$cache" && printf '2\n' > "$cache.version" 2>/dev/null
+      trap - EXIT INT TERM
       cat "$cache"
       return 0
     fi
     rm -f "$tmp" 2>/dev/null
+    trap - EXIT INT TERM
 
     local out
     out=$(CLASSPATH="$target" app_process /system/bin com.deathwatcher.PkgList --apps-list "$CONFDIR/apps.list" 2>/dev/null)

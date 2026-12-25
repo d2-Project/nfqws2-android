@@ -170,18 +170,25 @@ log_msg() {
 
 
 rotate_file() {
-  local f="$1" max="$2" sz tmp
+  local f="$1"
+  local max="$2"
+  local sz
+  local tmp
   [ -f "$f" ] || return 0
   sz=$(wc -c < "$f" 2>/dev/null)
   case "$sz" in ''|*[!0-9]*) return 0 ;; esac
   [ "$sz" -gt "$max" ] || return 0
   tmp="$f.tmp.$$"
-  tail -c $((max / 2)) "$f" > "$tmp" 2>/dev/null && cat "$tmp" > "$f" 2>/dev/null
+  if tail -c $((max / 2)) "$f" > "$tmp" 2>/dev/null; then
+    cat "$tmp" > "$f" 2>/dev/null
+    chmod 600 "$f" 2>/dev/null || true
+  fi
   rm -f "$tmp"
 }
 
 rotate_logs() {
-  local max=$(( ${LOG_MAX_KB:-512} * 1024 )) f
+  local max=$(( ${LOG_MAX_KB:-512} * 1024 ))
+  local f
   for f in "$SERVICE_LOG" "$NFQWS_LOG" "$LOG_DIR/auto.log"; do rotate_file "$f" "$max"; done
   f="$LOG_DIR/nfqws2-debug.log"
   if [ "$1" = "start" ]; then

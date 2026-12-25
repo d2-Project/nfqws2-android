@@ -33,7 +33,7 @@ assert_file "$CONFDIR/state/started_at" "the start timestamp is written"
 args=$(cat "$CONFDIR/state/last.args")
 assert_contains "$args" "--qnum=300" "the queue number reaches the daemon"
 assert_contains "$args" "--user=root" "the run-as user reaches the daemon"
-assert_contains "$args" "--debug=@$NFQWS_LOG" "the log path reaches the daemon"
+assert_not_contains "$args" "--debug=" "LOG_LEVEL=0 omits packet-level --debug from daemon args"
 assert_not_contains "$args" "/opt/etc/nfqws2" "no keenetic paths leak into the arguments"
 assert_not_contains "$args" "MODE_" "MODE_ references are expanded before launch"
 

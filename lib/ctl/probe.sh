@@ -2848,15 +2848,26 @@ cmd_probe_raw() { # <kind> <bin>
       state="sni_filter"
     fi
     if [ -s "$tmp_snap" ]; then
-      mv -f "$tmp_snap" "$snap" 2>/dev/null || rm -f "$tmp_snap"
+      if mv -f "$tmp_snap" "$snap" 2>/dev/null; then
+        ls -1t "$STATE_DIR"/raw_tspu.*.tsv 2>/dev/null | tail -n +11 | while IFS= read -r old; do rm -f "$old"; done
+      else
+        rm -f "$tmp_snap"
+      fi
     else
       rm -f "$tmp_snap"
     fi
   fi
   printf 'RAW_SUMMARY\t%s\t%s\t%s\t%s\n' "$state" "$sni_blocked" "$flaky_n" "$delta_n"
   _raw_cleanup
-  trap - EXIT INT TERM
   return 0
+}
+
+_probe_cleanup_tmp() {
+  rm -f "$STATE_DIR/probe.hosts.$$" "$STATE_DIR/t16.rate.$$" "$STATE_DIR/t16.pads.$$" \
+        "$STATE_DIR/wl.targets.$$" "$STATE_DIR/wl.plan.$$" "$STATE_DIR/wl.groups.$$" \
+        "$STATE_DIR/gv_pool.$$.tmp" "$STATE_DIR/gv_watch.$$.tmp" "$STATE_DIR/gv_urls.$$.tmp" \
+        "$STATE_DIR/tg_aff.$$.tmp" 2>/dev/null || true
+  rm -rf "$STATE_DIR/dns.$$" "$STATE_DIR/probe.quic.$$" "$STATE_DIR/wl_b.$$" "$STATE_DIR/wl.base.$$" 2>/dev/null || true
 }
 
 cmd_probe_dpi() {
@@ -2881,44 +2892,49 @@ cmd_probe_dpi() {
   fi
   mkdir -p "$STATE_DIR"
   probe_claim || return 1
+  find "$STATE_DIR" -maxdepth 1 -name 'probe.ck.*' -type f -mmin +10 -exec rm -f {} + 2>/dev/null || true
+  find "$STATE_DIR" -maxdepth 1 -name 'wl_b.*' -type d -mmin +10 -exec rm -rf {} + 2>/dev/null || true
   if [ "$mode" = raw ]; then
     # raw bypasses nfqws2 with its own uid-0 RETURN rule (never setup_probe_app_rule).
     trap 'probe_release' EXIT
     trap 'exit 130' INT TERM
     local raw_rc=0
     cmd_probe_raw "$kind" "$bin" || raw_rc=$?
+    trap 'probe_release' EXIT
     probe_release
     trap - EXIT INT TERM
     echo done
     return "$raw_rc"
   fi
-  trap '_probe_reap_workers; rm -f "$STATE_DIR/probe.hosts.$$"; rm -rf "$STATE_DIR/dns.$$" "$STATE_DIR/probe.quic.$$"; cleanup_probe_app_rule; probe_release' EXIT
+  trap '_probe_reap_workers; _probe_cleanup_tmp; cleanup_probe_app_rule; probe_release' EXIT
   trap 'exit 130' INT TERM
   setup_probe_app_rule
 
-  # Preserve probe failures across cleanup so the UI can mark partial output.
+  # Run in-process (not a subshell) so PROBE_WORKERS populated by dns/whitelist
+  # handlers stay visible to _probe_reap_workers if INT/TERM hits the parent.
   local probe_rc=0
-  ( case "$mode" in
-    net) cmd_net_info ;;
-    web) cmd_probe_all_inner "$kind" "$bin" "$target_domain" ;;
-    ru) cmd_probe_all_inner "$kind" "$bin" "$target_domain" "$LISTS_DIR/probe_ru.list" ;;
-    tcp16) cmd_probe_tcp16 ;;
-    whitelist) cmd_probe_whitelist ;;
-    dns) cmd_probe_dns ;;
-    tg) cmd_probe_tg ;;
+  case "$mode" in
+    net) cmd_net_info || probe_rc=$? ;;
+    web) cmd_probe_all_inner "$kind" "$bin" "$target_domain" || probe_rc=$? ;;
+    ru) cmd_probe_all_inner "$kind" "$bin" "$target_domain" "$LISTS_DIR/probe_ru.list" || probe_rc=$? ;;
+    tcp16) cmd_probe_tcp16 || probe_rc=$? ;;
+    whitelist) cmd_probe_whitelist || probe_rc=$? ;;
+    dns) cmd_probe_dns || probe_rc=$? ;;
+    tg) cmd_probe_tg || probe_rc=$? ;;
     all|*)
       # `whitelist` stays out of `all`: it is a search that runs until it finds a
       # name or exhausts the pool, not a fixed sweep, and on a clean network it
       # has nothing to do but still pays for the baseline.
-      cmd_net_info
+      cmd_net_info || true
       cmd_probe_all_inner "$kind" "$bin" "$target_domain" || probe_rc=1
       cmd_probe_tcp16 || probe_rc=1
       cmd_probe_dns || probe_rc=1
       cmd_probe_tg || probe_rc=1
-      exit "$probe_rc"
       ;;
-  esac ) || probe_rc=$?
+  esac
 
+  _probe_reap_workers
+  _probe_cleanup_tmp
   cleanup_probe_app_rule
   probe_release
   trap - EXIT INT TERM
