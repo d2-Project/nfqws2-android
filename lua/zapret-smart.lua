@@ -92,7 +92,7 @@ SMART = SMART or {
 	lastok = 0, lastconn = 0, failhosts = {}, suspect_since = nil, watching = false,
 	slow_recent = {},
 	layout = {}, mut = {}, mutnext = {}, mutt = {}, allow = {}, nallow = {}, basesets = {}, isbase = {}, pri = {},
-	slot_plan = {}, slot_inst = {}, slot_plen = {}, slot_nall = {}, slot_base_k = {}, slot_ext = {},
+	slot_inst = {}, slot_plen = {}, slot_nall = {}, slot_base_k = {}, slot_ext = {},
 	proc = { "/proc/net/tcp", "/proc/net/tcp6" }
 }
 local SM = SMART
@@ -256,8 +256,14 @@ local function age(o, t)
 	local dt = t - o.dt
 	if dt < 60 then return end
 	local k = 0.5 ^ (dt / HALF)
-	for v, x in pairs(o.ok) do o.ok[v] = x * k end
-	for v, x in pairs(o.err) do o.err[v] = x * k end
+	for v, x in pairs(o.ok) do
+		local nx = x * k
+		if nx < 0.05 then o.ok[v] = nil else o.ok[v] = nx end
+	end
+	for v, x in pairs(o.err) do
+		local nx = x * k
+		if nx < 0.05 then o.err[v] = nil else o.err[v] = nx end
+	end
 	o.dt = t
 end
 local function share(ok, err) return ((ok or 0) + 1) / ((ok or 0) + (err or 0) + 2) end
@@ -439,6 +445,10 @@ local function mut_drop(slot, id)
 	for key, r in pairs(SM.db) do
 		if key:sub(1, #slot + 1) == slot .. "|" then
 			r.ok[id], r.err[id], r.cool[id], r.cooln[id] = nil, nil, nil, nil
+			if r.early then r.early[id] = nil end
+			if r.fam_fail_v then
+				for _, ft in pairs(r.fam_fail_v) do ft[id] = nil end
+			end
 			if r.cur == id then r.cur = base end
 			if r.first == id then r.first = base end
 		end
@@ -641,9 +651,18 @@ local function save()
 	for k, r in pairs(SM.db) do
 		local slot, host = k:match("^([^|]+)|(.*)$")
 		local cool = {}
-		for v, u in pairs(r.cool) do if u > t then cool[v] = u end end
+		for v, u in pairs(r.cool) do
+			if u > t then cool[v] = u else r.cool[v] = nil; r.cooln[v] = nil end
+		end
+		if r.fam_ban then
+			for fam, u in pairs(r.fam_ban) do
+				if u <= t then r.fam_ban[fam] = nil end
+			end
+		end
 		-- «не похоже на блокировку» — до какого времени, под номером 0
-		if r.nodpi and r.nodpi > t then cool[0] = r.nodpi end
+		if r.nodpi then
+			if r.nodpi > t then cool[0] = r.nodpi else r.nodpi = nil end
+		end
 		written = written and f:write(slot, "\t", host, "\t", r.cur, "\t", csv_dump(r.ok, true), "\t", csv_dump(r.err, true), "\t",
 			csv_dump(cool), "\t", r.seen or 0, "\t", r.everok and "e" or "", "\n")
 	end
@@ -683,6 +702,7 @@ local function check_net()
 	SM.rate, SM.raten = nil, 0   -- обычная скорость — у каждой сети своя
 	SM.near = {}                 -- и соседи по серверам
 	SM.slow_recent = {}
+	SM.failhosts = {}
 	if load_net(net) then
 		DLOG("smart: network '" .. net .. "': loaded")
 		SJ("сеть " .. net .. ": выученное загружено")
@@ -691,7 +711,7 @@ local function check_net()
 		DLOG("smart: network '" .. net .. "' is new, starting from a copy of '" .. tostring(prev) .. "'")
 		SJ("сеть " .. net .. ": новая" .. (prev and (", начинает с копии " .. prev) or ""))
 		for _, r in pairs(SM.db) do
-			r.cool = {}; r.cooln = {}; r.win = {}
+			r.cool = {}; r.cooln = {}; r.win = {}; r.recent = nil
 			r.nodpi = nil; r.early = {}; r.fam_ban = nil; r.fam_fail_v = nil
 		end
 		SM.dirty = true
@@ -1436,7 +1456,6 @@ function smart(ctx, desync)
 		nall = count_strategies(desync)
 		SM.slot_inst[slot] = inst_k
 		SM.slot_plen[slot] = plen
-		SM.slot_plan[slot] = desync.plan
 		SM.slot_nall[slot] = nall
 		if prev_nall ~= nall then SM.slot_base_k[slot] = nil end
 	end
@@ -1542,7 +1561,6 @@ function smart(ctx, desync)
 		end
 		r.recent[#r.recent + 1] = crec.smart
 		if #r.recent > 8 then table.remove(r.recent, 1) end
-		r.lastc = crec.smart
 		-- для наблюдателя: по локальному порту и IP сервера он узнает сайт и вариант
 		if desync.dis.tcp and desync.outgoing then
 			local cip = desync.target and norm_ip(host_ip(desync))

@@ -71,7 +71,9 @@ function z2k_service_hostkey(desync)
     _z2k_hk_track.hostname = hn
     _z2k_hk_arg.family_split = desync.arg.family_split
     _z2k_hk_req.dis = desync.dis
-    return standard_hostkey(_z2k_hk_req)
+    local hk = standard_hostkey(_z2k_hk_req)
+    _z2k_hk_req.dis = nil
+    return hk
 end
 
 local function z2k_num(v, fallback)
