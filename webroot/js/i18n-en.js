@@ -905,6 +905,27 @@ EN = {
   "Ошибка проверки": "Validation failed",
   "Не удалось очистить журналы": "Failed to clear logs",
   "Перейти к содержимому": "Skip to content",
-  "Не удалось загрузить список копий": "Failed to load backup list"
+  "Не удалось загрузить список копий": "Failed to load backup list",
+  "Сырой ТСПУ": "Raw TSPU",
+  "Сырой снимок ТСПУ (без обхода)": "Raw TSPU snapshot (no bypass)",
+  "Гонка DNS: {0} ≠ {1}": "DNS race: {0} ≠ {1}",
+  "ГОНКА": "RACE",
+  "Обнаружена гонка ответов UDP DNS у серверов: {0}": "UDP DNS reply race detected on {0} resolver(s)",
+  "ТИШИНА": "SILENT",
+  "нестабильно": "flaky",
+  "было {0}": "was {0}",
+  "Активен VPN": "VPN is active",
+  "Режим белых списков": "Whitelist mode",
+  "Сырой снимок видит туннель вместо провайдера и не сохранён в историю сети.": "The raw snapshot sees the tunnel instead of your ISP and was not saved to network history.",
+  "Доступен только локальный сегмент; нейтральный зарубежный IP не отвечает.": "Only local destinations respond; the neutral foreign control IP is unreachable.",
+  "Контрольный IP недоступен": "Control IP unreachable",
+  "Не удалось связаться с нейтральным узлом для выделения SNI-блокировки.": "Could not reach the neutral control host to isolate SNI filtering.",
+  "Активен SNI-фильтр": "SNI filtering active",
+  "Нейтральный SNI прошёл, заблокированных имён без обхода: {0}.": "Neutral SNI passed; blocked hostnames without bypass: {0}.",
+  "Для сырого снимка ТСПУ требуется curl.": "Raw TSPU snapshot requires curl.",
+  "SNI-сбросов не замечено": "No SNI resets detected",
+  "Прямые запросы к контрольному узлу прошли без обрывов.": "Direct probes to the control host completed without resets.",
+  "Нестабильный ответ между повторами (flaky): {0}.": "Unstable outcome across retries (flaky): {0}.",
+  "Изменилось с прошлого снимка в этой сети: {0}.": "Changed since the previous snapshot on this network: {0}."
 };
 

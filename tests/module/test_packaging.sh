@@ -99,7 +99,7 @@ if 'bin/pkglist.jar' in names:
     assert archive.namelist().count('bin/pkglist.jar') == 1
     with zipfile.ZipFile(io.BytesIO(archive.read('bin/pkglist.jar'))) as jar:
         dex = jar.read('classes.dex')
-    for cls in ('PkgList', 'DotProbe'):
+    for cls in ('PkgList', 'DotProbe', 'DnsRaceProbe'):
         assert ('Lcom/deathwatcher/' + cls + ';').encode() in dex, cls
 elif 'skipping pkglist' not in Path(sys.argv[3]).read_text(errors='replace'):
     print('MISSING bin/pkglist.jar')

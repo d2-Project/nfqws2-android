@@ -85,6 +85,11 @@ let wlSum = null;
    told apart from the real one; the verdict card has to say so instead of
    reporting a clean DNS. */
 let dnsTruth = null;
+let dnsRaceByIndex = {};
+let rawResults = {};
+let rawSummary = null;
+let rawMeta = null;
+let rawWarn = '';
 /* Which probe binary the last run found: curl, wget or none. Without curl the
    module can still measure HTTP, TLS and DoT, but DoH, TCP16 and
    QUIC all need it — the empty sections have to be explained, not just empty. */
@@ -220,7 +225,8 @@ const TEST_TABS = [
   ['tcp16', 'TCP 16K'],
   ['whitelist', 'Белый SNI'],
   ['dns', 'DNS'],
-  ['tg', 'Telegram']
+  ['tg', 'Telegram'],
+  ['raw', 'Сырой ТСПУ']
 ];
 
 function openTestTabMenu(anchor){
@@ -268,12 +274,14 @@ function syncTestSectionVisibility(){
   const showWl = currentTestTab === 'whitelist' && (Object.keys(wlResults).length > 0 || !!wlSum);
   const showDns = (currentTestTab === 'all' || currentTestTab === 'dns') && Object.keys(dnsResults).length > 0;
   const showTg = (currentTestTab === 'all' || currentTestTab === 'tg') && (Object.keys(tgResults).length > 0 || !!tgMedia);
+  const showRaw = currentTestTab === 'raw' && (Object.keys(rawResults).length > 0 || !!rawSummary || !!rawWarn);
 
   if($('test-sec-web')) $('test-sec-web').hidden = !showWeb;
   if($('test-sec-tcp16')) $('test-sec-tcp16').hidden = !showTcp;
   if($('test-sec-wl')) $('test-sec-wl').hidden = !showWl;
   if($('test-sec-dns')) $('test-sec-dns').hidden = !showDns;
   if($('test-sec-tg')) $('test-sec-tg').hidden = !showTg;
+  if($('test-sec-raw')) $('test-sec-raw').hidden = !showRaw;
 }
 
 function selectTestTab(tab){
@@ -554,6 +562,7 @@ function dnsStats(rows){
     mitm: count(r => r.doh === 'mitm' || r.dot === 'mitm'),
     dohMitm: count(r => r.doh === 'mitm'),
     noCa: count(r => r.dot === 'no_ca' || r.doh === 'no_ca'),
+    race: count(r => !!r.race),
     missing: count(r => r.udp !== 'none' && (r.udp === 'skip' || ['unknown','timeout'].includes(r.subst))),
     tlsOnly: count(r => r.dot === 'tls' || r.dot === 'ok')
   };
@@ -581,9 +590,9 @@ function dnsTransportText(udp, doh, dot){
       dot && dot !== 'none' ? ['DoT: ' + dotText(dot)] : []).join(' · ');
 }
 
-function renderDnsRow(i, name, ip, udp, doh, dot, subst, detail, dnsCounts, replies){
+function renderDnsRow(i, name, ip, udp, doh, dot, subst, detail, dnsCounts, replies, raceInfo){
   const isSubst = DNS_SUBSTITUTED.includes(subst);
-  const isWarn = !isSubst && (udp === 'fail' || udp === 'skip' ||
+  const isWarn = !isSubst && (!!raceInfo || udp === 'fail' || udp === 'skip' ||
     (udp === 'ok' && ['timeout','filtered','unknown'].includes(subst)) ||
     dotFailed(dot) || [doh,dot].some(v => ['fail','partial','cert','mitm'].includes(v)));
   const unavailable = dot === 'skip' || [doh,dot].includes('no_ca') || udp === 'skip' ||
@@ -592,8 +601,9 @@ function renderDnsRow(i, name, ip, udp, doh, dot, subst, detail, dnsCounts, repl
   const icName = isSubst ? 'warn' : isWarn ? 'close' : unavailable ? 'info' : 'check';
   let sub = dnsTransportText(udp, doh, dot);
   if(isSubst || subst === 'filtered' || subst === 'timeout') sub += ' · ' + detail;
+  if(raceInfo) sub += ' · ' + t('Гонка DNS: {0} ≠ {1}', raceInfo.first, raceInfo.second);
   if(dnsCounts && (dnsCounts.timeouts || dnsCounts.unknown)) sub += ' · ' + dnsCountsText(dnsCounts);
-  const trail = isSubst ? t('ПОДМЕНА') : subst === 'filtered' ? t('ФИЛЬТР') :
+  const trail = isSubst ? t('ПОДМЕНА') : raceInfo ? t('ГОНКА') : subst === 'filtered' ? t('ФИЛЬТР') :
     unavailable ? '—' : isWarn ? t('СБОЙ') : 'OK';
   const ipTag = (ip && ip !== '-') ? ' <span class="muted li-mono">(' + esc(ip) + ')</span>' : '';
   const answers = dotDetails(replies);
@@ -630,15 +640,78 @@ function startBenchFromRec(){
   openBenchStrategies(true);
 }
 
+function renderRawRow(r){
+  const stMap = { ok: ['ok', 'check', 'OK'], rst: ['bad', 'warn', 'RST'], silent: ['warn', 'close', t('ТИШИНА')], fail: ['info', 'info', t('СБОЙ')] };
+  const [stClass, icName, trail] = stMap[r.status] || stMap.fail;
+  const parts = [];
+  if(r.attempts && r.attempts.length) parts.push(r.attempts.join(' / '));
+  if(r.flaky) parts.push(t('нестабильно'));
+  if(r.changed && r.prev && r.prev !== '-') parts.push(t('было {0}', r.prev));
+  const rowId = 'rawrow-' + String(r.sni || '').replace(/[^a-z0-9]/gi, '_');
+  return '<div class="list-item two-line" id="' + rowId + '">' +
+    '<span class="status ' + stClass + '">' + icon(icName, 's16') + '</span>' +
+    '<div class="li-text">' +
+      '<span class="li-primary truncate">' + esc(r.sni) + '</span>' +
+      '<span class="li-secondary">' + esc(parts.join(' · ') || '—') + '</span>' +
+    '</div>' +
+    '<span class="li-trail ' + (r.status === 'rst' ? 't-label-medium bad' : 'li-value') + '">' + esc(trail) + '</span>' +
+  '</div>';
+}
+
+function renderRawVerdict(el){
+  if(!rawSummary && !rawWarn){
+    el.hidden = true;
+    el.innerHTML = '';
+    return;
+  }
+  const st = rawSummary ? rawSummary.state : (rawWarn === 'vpn_active' ? 'vpn' : 'clean');
+  let title, reason, cls = 'warn';
+  if(st === 'vpn'){
+    title = t('Активен VPN');
+    reason = t('Сырой снимок видит туннель вместо провайдера и не сохранён в историю сети.');
+  } else if(st === 'whitelist'){
+    cls = 'err';
+    title = t('Режим белых списков');
+    reason = t('Доступен только локальный сегмент; нейтральный зарубежный IP не отвечает.');
+  } else if(st === 'ctrl_down'){
+    title = t('Контрольный IP недоступен');
+    reason = t('Не удалось связаться с нейтральным узлом для выделения SNI-блокировки.');
+  } else if(st === 'sni_filter'){
+    cls = 'err';
+    title = t('Активен SNI-фильтр');
+    reason = t('Нейтральный SNI прошёл, заблокированных имён без обхода: {0}.', rawSummary.blocked);
+  } else if(st === 'no_curl'){
+    title = t('Недоступно');
+    reason = t('Для сырого снимка ТСПУ требуется curl.');
+  } else {
+    cls = 'ok';
+    title = t('SNI-сбросов не замечено');
+    reason = t('Прямые запросы к контрольному узлу прошли без обрывов.');
+  }
+  const pillCls = cls === 'err' ? 'bad' : cls;
+  let html = '<div class="subhead-row mt-0">' +
+    '<span class="subhead plain">' + esc(t('Сырой снимок ТСПУ (без обхода)')) + '</span>' +
+    '<span class="pill ' + pillCls + '">' + esc(title) + '</span>' +
+  '</div>' +
+  '<div class="t-body-medium' + (cls === 'ok' ? '' : ' helper ' + cls) + '">' + esc(reason) + '</div>';
+  if(rawSummary && rawSummary.flaky > 0){
+    html += '<div class="helper warn mt-sm">' + esc(t('Нестабильный ответ между повторами (flaky): {0}.', rawSummary.flaky)) + '</div>';
+  }
+  if(rawSummary && rawSummary.delta > 0){
+    html += '<div class="helper mt-sm">' + esc(t('Изменилось с прошлого снимка в этой сети: {0}.', rawSummary.delta)) + '</div>';
+  }
+  el.innerHTML = html;
+}
+
 function resetTestResults(){
-  ['tr', 'test-tcp16-list', 'test-wl-list', 'test-dns-list', 'test-tg-list'].forEach(id => {
+  ['tr', 'test-tcp16-list', 'test-wl-list', 'test-dns-list', 'test-tg-list', 'test-raw-list'].forEach(id => {
     const el = $(id);
     if(el){ el.innerHTML = ''; el._html = ''; }
   });
   /* The summary is a list of its own and stays hidden until a run fills it, so
      clearing its markup is not enough — a stale total would outlive the rows. */
   if($('test-wl-sum')){ $('test-wl-sum').innerHTML = ''; $('test-wl-sum').hidden = true; }
-  webResults = {}; tcp16Results = {}; wlResults = {}; wlSum = null; dnsResults = {}; tgResults = {}; tgMedia = null; tgAffinity = null; dnsTruth = null; probeTool = '';
+  webResults = {}; tcp16Results = {}; wlResults = {}; wlSum = null; dnsResults = {}; tgResults = {}; tgMedia = null; tgAffinity = null; dnsTruth = null; dnsRaceByIndex = {}; rawResults = {}; rawSummary = null; rawMeta = null; rawWarn = ''; probeTool = '';
   quicStatusResult = null; tlsDiffResult = null; discoveredGoogleVideoCdn = null; discoveredGoogleVideoOrigin = null; discoveredGoogleVideoDelivery = null; discoveredGoogleVideoPool = null;
   const recEl = $('test-recommendation');
   if(recEl){ recEl.hidden = true; recEl.innerHTML = ''; }
@@ -825,14 +898,36 @@ async function runTest(){
       dotByIndex[p[1]] = p.slice(2);
     } else if(p[0] === 'DNS_COUNTS') {
       dnsCountsByIndex[p[1]] = {compared:+p[2], matched:+p[3], timeouts:+p[4], unknown:+p[5]};
+    } else if(p[0] === 'DNS_RACE' && p.length >= 4) {
+      dnsRaceByIndex[p[1]] = { first: p[2], second: p[3] };
     } else if(p[0] === 'DNS') {
       const idx = p[1], name = p[2], ip = p[3], udp = p[4], doh = p[5], dot = p[6], subst = p[7], detail = p[8];
-      dnsResults[idx] = {name, ip, udp, doh, dot, subst, detail, counts:dnsCountsByIndex[idx], replies:dotByIndex[idx]};
+      dnsResults[idx] = {name, ip, udp, doh, dot, subst, detail, counts:dnsCountsByIndex[idx], replies:dotByIndex[idx], race:dnsRaceByIndex[idx]};
       syncTestSectionVisibility();
       const existing = $('dnsrow' + idx);
-      const rowHtml = renderDnsRow(idx, name, ip, udp, doh, dot, subst, detail, dnsCountsByIndex[idx], dotByIndex[idx]);
+      const rowHtml = renderDnsRow(idx, name, ip, udp, doh, dot, subst, detail, dnsCountsByIndex[idx], dotByIndex[idx], dnsRaceByIndex[idx]);
       if(existing) existing.outerHTML = rowHtml;
       else if($('test-dns-list')) $('test-dns-list').insertAdjacentHTML('beforeend', rowHtml);
+    } else if(p[0] === 'RAW_WARN') {
+      rawWarn = p[1] || '';
+      syncTestSectionVisibility();
+      renderRecommendation();
+    } else if(p[0] === 'RAW_NET') {
+      rawMeta = { net: p[1], vpn: p[2] === '1', ctrlIp: p[3] || '1.1.1.1' };
+    } else if(p[0] === 'RAW' && p.length >= 7) {
+      const item = {
+        sni: p[1], status: p[2], flaky: p[3] === '1',
+        attempts: (p[4] || '').split(',').filter(Boolean),
+        prev: p[5] || '-', changed: p[6] === '1'
+      };
+      rawResults[item.sni] = item;
+      syncTestSectionVisibility();
+      const rowId = 'rawrow-' + String(item.sni || '').replace(/[^a-z0-9]/gi, '_');
+      upsertTestRow(rowId, 'test-raw-list', renderRawRow(item));
+    } else if(p[0] === 'RAW_SUMMARY' && p.length >= 5) {
+      rawSummary = { state: p[1], blocked: +p[2] || 0, flaky: +p[3] || 0, delta: +p[4] || 0 };
+      syncTestSectionVisibility();
+      renderRecommendation();
     } else if(p[0] === 'QUIC_STATUS') {
       const idx = p[1], host = p[2], verdict = p[3], desc = p[4];
       quicStatusResult = quicStatusResult || {};
@@ -1104,7 +1199,7 @@ function analyzeProbeResults(webRes, tcp16Res, dnsRes, tlsDiffRes){
    strategy autoselection at all. */
 function renderDnsVerdict(el){
   const rows = Object.values(dnsResults);
-  const {subst, compared, udp, dot, filtered, doh, mitm, dohMitm, cert, noCa, missing, tlsOnly, dotMeasured, dotAnswered, dotSkipped} = dnsStats(rows);
+  const {subst, compared, udp, dot, filtered, doh, mitm, dohMitm, cert, noCa, race, missing, tlsOnly, dotMeasured, dotAnswered, dotSkipped} = dnsStats(rows);
   let title, reason, cls = 'warn';
   if(subst > 0){
     cls = 'err';
@@ -1163,6 +1258,10 @@ function renderDnsVerdict(el){
     html += '<div class="helper warn mt-sm">' + icon('warn', 's16') + ' ' +
       esc(dnsTruth.partial ? t('Эталон получен только для части имён.') : t('Эталон не измерен. Сравнение IP-адресов недоступно.')) + '</div>';
   }
+  if(race > 0){
+    html += '<div class="helper warn mt-sm">' + icon('warn', 's16') + ' ' +
+      esc(t('Обнаружена гонка ответов UDP DNS у серверов: {0}', race)) + '</div>';
+  }
   el.innerHTML = html;
   updateAddHostsBtn();
 }
@@ -1216,7 +1315,7 @@ function renderWlVerdict(el){
 
 function selectedRecommendation(){
   const tab = currentTestTab;
-  if(['dns','tg','whitelist'].includes(tab)) return null;
+  if(['dns','tg','whitelist','raw'].includes(tab)) return null;
   const web = tab === 'all' || (tab === 'web' && testResultTab !== 'ru') ||
     (tab === 'ru' && testResultTab === 'ru');
   const tcp = tab === 'all' || tab === 'tcp16';
@@ -1271,6 +1370,16 @@ function renderRecommendation(){
   if(currentTestTab === 'tg'){
     el.hidden = !Object.keys(tgResults).length && !tgMedia && testResultTab !== 'tg';
     el.innerHTML = el.hidden ? '' : '<div class="t-body-medium">' + esc(telegramSummary()) + '</div>';
+    return;
+  }
+  if(currentTestTab === 'raw'){
+    if(!rawSummary && !rawWarn && testResultTab !== 'raw'){
+      el.hidden = true;
+      el.innerHTML = '';
+      return;
+    }
+    el.hidden = false;
+    renderRawVerdict(el);
     return;
   }
   const rec = selectedRecommendation();

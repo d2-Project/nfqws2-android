@@ -1684,6 +1684,34 @@ _dns_dot_batch() {
   done < "$raw_dir/dot.out"
 }
 
+# Detect injected UDP DNS race replies via pkglist.jar (same TXID, differing
+# RCODE or sorted IPv4 A-record set; identical cellular retransmits are ignored).
+_dns_race_batch() {
+  [ -n "${MODDIR:-}" ] || return 0
+  local jar="$MODDIR/bin/pkglist.jar"
+  local limit=""
+  local id=0
+  local name ip doh host st first second
+  [ -s "$jar" ] || return 0
+  command -v app_process >/dev/null 2>&1 || return 0
+  command -v timeout >/dev/null 2>&1 && limit="timeout 60"
+  while IFS='|' read -r name ip doh host; do
+    case "$name" in ''|'#'*) continue ;; esac
+    [ -n "$ip" ] || continue
+    printf '%s\t%s\t%s\n' "$id" "$ip" "rutracker.org"
+    id=$((id + 1))
+  done < "$srv_file" > "$raw_dir/race.in"
+  [ -s "$raw_dir/race.in" ] || return 0
+  CLASSPATH="$jar" $limit app_process /system/bin com.deathwatcher.DnsRaceProbe \
+    < "$raw_dir/race.in" > "$raw_dir/race.out" 2>/dev/null || :
+  while IFS="$(printf '\t')" read -r id st first second; do
+    case "$id" in ''|*[!0-9]*) continue ;; esac
+    if [ "$st" = "race" ] && [ -n "$first" ] && [ -n "$second" ]; then
+      printf '%s\t%s\t%s\n' "$st" "$first" "$second" > "$raw_dir/race.$id"
+    fi
+  done < "$raw_dir/race.out"
+}
+
 cmd_probe_dns() {
   local tool
   local kind
@@ -1740,6 +1768,8 @@ Yandex|77.88.8.8|https://common.dot.dns.yandex.net/dns-query|common.dot.dns.yand
   local doh
   local dot dot0 dot1 dot2
   _dns_dot_batch &
+  PROBE_WORKERS="${PROBE_WORKERS:-} $!"
+  _dns_race_batch &
   PROBE_WORKERS="${PROBE_WORKERS:-} $!"
   while IFS='|' read -r name ip doh dot; do
     case "$name" in ''|'#'*) continue ;; esac
@@ -1836,6 +1866,13 @@ Yandex|77.88.8.8|https://common.dot.dns.yandex.net/dns-query|common.dot.dns.yand
         *MSK-IX*|*НСДИ*)
           case "$subst" in stub|nxdomain|empty) subst="filtered" ;; esac ;;
       esac
+    fi
+    if [ -s "$raw_dir/race.$i" ]; then
+      local r_rst r_first r_second
+      IFS="$(printf '\t')" read -r r_rst r_first r_second < "$raw_dir/race.$i"
+      if [ "$r_rst" = "race" ]; then
+        printf 'DNS_RACE\t%s\t%s\t%s\n' "$r_idx" "$r_first" "$r_second"
+      fi
     fi
     if [ "$r_live" = ok ]; then
       printf 'DNS_COUNTS\t%s\t%s\t%s\t%s\t%s\n' "$r_idx" "$((3 - has_to - has_unk))" "$has_ok" "$has_to" "$has_unk"
@@ -2645,6 +2682,183 @@ cmd_probe_stability() { # [domain] [duration_sec] -> live windowed stability pro
   trap - EXIT INT TERM
 }
 
+_raw_probe_once() { # <curl_bin> <to> <ctrl_ip> <sni> <use_resolve=0|1> -> ok|rst|silent|fail
+  local bin="$1"
+  local to="$2"
+  local ctrl_ip="$3"
+  local sni="$4"
+  local use_resolve="$5"
+  local out rc=0
+  if [ "$use_resolve" = "1" ]; then
+    out=$(_probe_tls_curl "$bin" -sS -I -k -m 4 --connect-timeout 3 \
+      --resolve "${sni}:443:${ctrl_ip}" -o /dev/null "https://${sni}/" 2>&1) || rc=$?
+  else
+    out=$(_probe_tls_curl "$bin" -sS -I -k -m 4 --connect-timeout 3 \
+      -o /dev/null "https://${sni}/" 2>&1) || rc=$?
+  fi
+  case "$rc" in
+    0|51|60) printf 'ok' ;;
+    52|55|56) printf 'rst' ;;
+    28) printf 'silent' ;;
+    7)
+      case "$out" in
+        *[Rr]efused*|*[Rr]eset*|*ECONNRESET*|*ECONNREFUSED*) printf 'rst' ;;
+        *) printf 'silent' ;;
+      esac ;;
+    35)
+      case "$out" in
+        *alert*|*certificate*|*handshake\ failure*|*unrecognized\ name*|*no\ application\ protocol*) printf 'ok' ;;
+        *reset*|*RESET*|*eof*|*EOF*|*closed*|*recv\ failure*|*empty\ reply*|*Empty\ reply*) printf 'rst' ;;
+        *) printf 'fail' ;;
+      esac ;;
+    *) printf 'fail' ;;
+  esac
+}
+
+# Raw TSPU snapshot bypassing nfqws2 via temporary uid-0 RETURN rule (same
+# mechanism as cmd_dpi_distance). Compares neutral SNI against banned SNIs sent
+# directly to a neutral IP (1.1.1.1 by default), marks 3-try flakiness, and
+# diffs against the last snapshot saved for the active network.
+cmd_probe_raw() { # <kind> <bin>
+  local kind="$1"
+  local bin="$2"
+  if [ "$kind" != "curl" ]; then
+    printf 'RAW_SUMMARY\tno_curl\t0\t0\t0\n'
+    return 0
+  fi
+  local to=""
+  if command -v timeout >/dev/null 2>&1; then to="timeout 6"; fi
+  _probe_curl_caps "$bin"
+  detect_pq_curve "$bin"
+
+  local ctrl_ip="${NFQWS_RAW_CTRL_IP:-1.1.1.1}"
+  case "$ctrl_ip" in ''|*[!0-9.]*) ctrl_ip="1.1.1.1" ;; esac
+  local repeats="${NFQWS_RAW_REPEATS:-3}"
+  case "$repeats" in ''|*[!0-9]*) repeats=3 ;; esac
+  if [ "$repeats" -lt 1 ]; then repeats=1; fi
+  if [ "$repeats" -gt 5 ]; then repeats=5; fi
+
+  local net_key="default"
+  if [ -f "$SMART_NET_FILE" ]; then
+    IFS= read -r net_key < "$SMART_NET_FILE" 2>/dev/null
+  fi
+  case "$net_key" in ''|*[!A-Za-z0-9._-]*) net_key="default" ;; esac
+
+  local in_vpn=0
+  if command -v vpn_active >/dev/null 2>&1 && vpn_active; then
+    in_vpn=1
+    printf 'RAW_WARN\tvpn_active\n'
+  fi
+
+  _RAW_BYPASS_RULE=""
+  _RAW_TMP_SNAP=""
+  if [ "$in_vpn" = "0" ] && is_running && has_ipt_feature iptables -m owner --uid-owner 0 -j RETURN; then
+    _RAW_BYPASS_RULE="-m owner --uid-owner 0 -j RETURN"
+    if ! iptables -w -t mangle -I $IPT_GROUP_POST 1 $_RAW_BYPASS_RULE 2>/dev/null; then
+      _RAW_BYPASS_RULE=""
+    fi
+  fi
+  _raw_cleanup() {
+    if [ -n "${_RAW_BYPASS_RULE:-}" ]; then
+      iptables -w -t mangle -D $IPT_GROUP_POST $_RAW_BYPASS_RULE 2>/dev/null || true
+      _RAW_BYPASS_RULE=""
+    fi
+    if [ -n "${_RAW_TMP_SNAP:-}" ]; then
+      rm -f "$_RAW_TMP_SNAP" 2>/dev/null || true
+    fi
+  }
+  trap '_raw_cleanup; probe_release' EXIT
+  trap 'exit 130' INT TERM
+
+  local snap="$STATE_DIR/raw_tspu.${net_key}.tsv"
+  local tmp_snap="$snap.tmp.$$"
+  _RAW_TMP_SNAP="$tmp_snap"
+  : > "$tmp_snap" 2>/dev/null || true
+  printf 'RAW_NET\t%s\t%s\t%s\n' "$net_key" "$in_vpn" "$ctrl_ip"
+
+  local raw_targets="ya.ru:0 example.com:1 youtube.com:1 discord.com:1 x.com:1 instagram.com:1 rutracker.org:1"
+  local ru_ok=0
+  local neutral_ok=0
+  local sni_blocked=0
+  local flaky_n=0
+  local delta_n=0
+  local entry sni use_res k v csv c_ok c_rst c_sil c_fail major best flaky prev changed
+
+  for entry in $raw_targets; do
+    sni="${entry%%:*}"
+    use_res="${entry#*:}"
+    csv=""
+    c_ok=0; c_rst=0; c_sil=0; c_fail=0
+    k=0
+    while [ "$k" -lt "$repeats" ]; do
+      v=$(_raw_probe_once "$bin" "$to" "$ctrl_ip" "$sni" "$use_res")
+      csv="${csv:+$csv,}$v"
+      case "$v" in
+        ok) c_ok=$((c_ok + 1)) ;;
+        rst) c_rst=$((c_rst + 1)) ;;
+        silent) c_sil=$((c_sil + 1)) ;;
+        *) c_fail=$((c_fail + 1)) ;;
+      esac
+      k=$((k + 1))
+    done
+    major="ok"; best="$c_ok"
+    if [ "$c_rst" -gt "$best" ]; then major="rst"; best="$c_rst"; fi
+    if [ "$c_sil" -gt "$best" ]; then major="silent"; best="$c_sil"; fi
+    if [ "$c_fail" -gt "$best" ]; then major="fail"; best="$c_fail"; fi
+    if [ "$best" -lt "$repeats" ]; then
+      flaky=1
+      flaky_n=$((flaky_n + 1))
+    else
+      flaky=0
+    fi
+
+    prev="-"
+    if [ -f "$snap" ]; then
+      prev=$(awk -F'\t' -v s="$sni" '$1 == s { print $2; f = 1; exit } END { if (!f) print "-" }' "$snap" 2>/dev/null)
+      [ -n "$prev" ] || prev="-"
+    fi
+    changed=0
+    if [ "$in_vpn" = "0" ] && [ "$prev" != "-" ] && [ "$prev" != "$major" ]; then
+      changed=1
+      delta_n=$((delta_n + 1))
+    fi
+
+    if [ "$sni" = "ya.ru" ] && [ "$major" = "ok" ]; then ru_ok=1; fi
+    if [ "$sni" = "example.com" ] && [ "$major" = "ok" ]; then neutral_ok=1; fi
+    if [ "$sni" != "ya.ru" ] && [ "$sni" != "example.com" ] && [ "$neutral_ok" = "1" ]; then
+      case "$major" in
+        rst|silent) sni_blocked=$((sni_blocked + 1)) ;;
+      esac
+    fi
+
+    printf 'RAW\t%s\t%s\t%s\t%s\t%s\t%s\n' "$sni" "$major" "$flaky" "$csv" "$prev" "$changed"
+    printf '%s\t%s\n' "$sni" "$major" >> "$tmp_snap" 2>/dev/null || true
+  done
+
+  local state="clean"
+  if [ "$in_vpn" = "1" ]; then
+    state="vpn"
+    rm -f "$tmp_snap"
+  else
+    if [ "$ru_ok" = "1" ] && [ "$neutral_ok" = "0" ]; then
+      state="whitelist"
+    elif [ "$neutral_ok" = "0" ]; then
+      state="ctrl_down"
+    elif [ "$sni_blocked" -gt 0 ]; then
+      state="sni_filter"
+    fi
+    if [ -s "$tmp_snap" ]; then
+      mv -f "$tmp_snap" "$snap" 2>/dev/null || rm -f "$tmp_snap"
+    else
+      rm -f "$tmp_snap"
+    fi
+  fi
+  printf 'RAW_SUMMARY\t%s\t%s\t%s\t%s\n' "$state" "$sni_blocked" "$flaky_n" "$delta_n"
+  _raw_cleanup
+  trap - EXIT INT TERM
+  return 0
+}
+
 cmd_probe_dpi() {
   local mode="${1:-all}"
   local target_domain="${2:-}"
@@ -2667,6 +2881,17 @@ cmd_probe_dpi() {
   fi
   mkdir -p "$STATE_DIR"
   probe_claim || return 1
+  if [ "$mode" = raw ]; then
+    # raw bypasses nfqws2 with its own uid-0 RETURN rule (never setup_probe_app_rule).
+    trap 'probe_release' EXIT
+    trap 'exit 130' INT TERM
+    local raw_rc=0
+    cmd_probe_raw "$kind" "$bin" || raw_rc=$?
+    probe_release
+    trap - EXIT INT TERM
+    echo done
+    return "$raw_rc"
+  fi
   trap '_probe_reap_workers; rm -f "$STATE_DIR/probe.hosts.$$"; rm -rf "$STATE_DIR/dns.$$" "$STATE_DIR/probe.quic.$$"; cleanup_probe_app_rule; probe_release' EXIT
   trap 'exit 130' INT TERM
   setup_probe_app_rule

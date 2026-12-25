@@ -822,6 +822,33 @@ eq('Выбрано 2: alt, exp', sandbox.$('bench-select-summary').textContent, 
     'dcToggleStability reports error instead of false clean on 0 measured ticks');
   sandbox.ctlx = origCtlx;
 
+  sect('raw TSPU snapshot and DNS injection race');
+  const raceHtml = sandbox.renderDnsRow(0, 'ISP', '192.0.2.1', 'ok', 'ok', 'answered', 'ok', 'OK', null, [], { first: '198.18.0.1', second: '93.184.216.34' });
+  truthy(raceHtml.includes('ГОНКА') && raceHtml.includes('198.18.0.1') && raceHtml.includes('93.184.216.34'),
+    'renderDnsRow surfaces UDP DNS race mismatch');
+  vm.runInContext(`
+    dnsResults = {0:{name:'ISP',ip:'192.0.2.1',udp:'ok',doh:'ok',dot:'answered',subst:'ok',detail:'OK',race:{first:'198.18.0.1',second:'93.184.216.34'}}};
+    selectTestTab('dns');
+  `, sandbox);
+  truthy(sandbox.$('test-recommendation').innerHTML.includes('гонка ответов UDP DNS'),
+    'renderDnsVerdict flags resolvers with UDP DNS race');
+  const rawRowHtml = sandbox.renderRawRow({ sni: 'youtube.com', status: 'rst', flaky: true, attempts: ['rst', 'ok', 'rst'], prev: 'ok', changed: true });
+  truthy(rawRowHtml.includes('RST') && rawRowHtml.includes('нестабильно') && rawRowHtml.includes('было ok'),
+    'renderRawRow renders RST, flaky marker, and previous state delta');
+  vm.runInContext(`
+    rawWarn = '';
+    rawSummary = { state: 'sni_filter', blocked: 2, flaky: 1, delta: 1 };
+    rawResults = { 'youtube.com': { sni: 'youtube.com', status: 'rst', flaky: true, attempts: ['rst','ok','rst'], prev: 'ok', changed: true } };
+    selectTestTab('raw');
+  `, sandbox);
+  const rawVerdictHtml = sandbox.$('test-recommendation').innerHTML;
+  truthy(rawVerdictHtml.includes('Активен SNI-фильтр') && rawVerdictHtml.includes('flaky') && rawVerdictHtml.includes('Изменилось с прошлого снимка'),
+    'renderRawVerdict renders SNI filter, flaky count, and delta count');
+  vm.runInContext(`rawWarn = 'vpn_active'; rawSummary = { state: 'vpn', blocked: 0, flaky: 0, delta: 0 }; renderRecommendation();`, sandbox);
+  truthy(sandbox.$('test-recommendation').innerHTML.includes('Активен VPN'),
+    'renderRawVerdict warns when snapshot ran inside a VPN');
+  vm.runInContext(`rawWarn = ''; rawSummary = null; rawResults = {}; selectTestTab('all');`, sandbox);
+
   finish();
 })().catch(e => {
   console.error(e);

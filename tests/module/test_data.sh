@@ -54,7 +54,7 @@ section "line endings"
 # The check covers every shipped text file, not just the scripts: an editor on
 # Windows will happily save index.html or a config as CRLF too, and the repo
 # pins LF.
-TEXT_FILES="$SCRIPTS module.prop LICENSE README.md README_EN.md webroot/index.html webroot/config.json upstreams.json java/pkglist/com/deathwatcher/PkgList.java java/pkglist/com/deathwatcher/DotProbe.java java/pkglist/com/deathwatcher/QuicProbe.java tests/java/com/deathwatcher/DotProbeTest.java tests/java/com/deathwatcher/QuicProbeTest.java .github/scripts/build-pkglist.sh"
+TEXT_FILES="$SCRIPTS module.prop LICENSE README.md README_EN.md webroot/index.html webroot/config.json upstreams.json java/pkglist/com/deathwatcher/PkgList.java java/pkglist/com/deathwatcher/DotProbe.java java/pkglist/com/deathwatcher/QuicProbe.java java/pkglist/com/deathwatcher/DnsRaceProbe.java tests/java/com/deathwatcher/DotProbeTest.java tests/java/com/deathwatcher/QuicProbeTest.java tests/java/com/deathwatcher/DnsRaceProbeTest.java .github/scripts/build-pkglist.sh"
 TEXT_FILES="$TEXT_FILES $(cd "$REPO_DIR" && ls lists/*.list defaults/*.conf \
                                             strategies/*.conf lua/*.lua strategy-catalogs/*.list 2>/dev/null)"
 
@@ -472,8 +472,9 @@ if command -v javac >/dev/null 2>&1; then
   pkg_srcs=$(find "$REPO_DIR/java/pkglist" -name '*.java' | sort)
   javac --release 8 -Xlint:-options -d "$pkg_tmp" $pkg_srcs \
     "$REPO_DIR/tests/java/com/deathwatcher/DotProbeTest.java" \
-    "$REPO_DIR/tests/java/com/deathwatcher/QuicProbeTest.java"
-  assert_rc 0 $? "PkgList, DotProbe and QuicProbe compile with javac --release 8"
+    "$REPO_DIR/tests/java/com/deathwatcher/QuicProbeTest.java" \
+    "$REPO_DIR/tests/java/com/deathwatcher/DnsRaceProbeTest.java"
+  assert_rc 0 $? "PkgList, DotProbe, QuicProbe and DnsRaceProbe compile with javac --release 8"
   keytool -genkeypair -alias server -keyalg EC -storetype PKCS12 -storepass test-only -keypass test-only \
     -keystore "$pkg_tmp/test.p12" -dname CN=resolver.test -ext SAN=dns:resolver.test -validity 1 >/dev/null 2>&1
   assert_rc 0 $? "create ephemeral certificate for the loopback DoT server"
@@ -481,6 +482,8 @@ if command -v javac >/dev/null 2>&1; then
   assert_rc 0 $? "DNS framing, certificate verification and loopback DoT replies"
   java -cp "$pkg_tmp" com.deathwatcher.QuicProbeTest
   assert_rc 0 $? "QUIC Initial keys, Retry integrity and reply classification"
+  java -cp "$pkg_tmp" com.deathwatcher.DnsRaceProbeTest
+  assert_rc 0 $? "DNS UDP race detection ignores identical duplicates and flags conflicting replies"
   rm -rf "$pkg_tmp"
 else
   _ok "javac not available on host, skipping local PkgList.java compile check (runs in CI)"

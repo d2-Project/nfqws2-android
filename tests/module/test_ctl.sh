@@ -2910,4 +2910,60 @@ cmd_backup_restore_b64 '!!!not-base64!!!' > /dev/null 2>&1
 assert_rc 1 $? "cmd_backup_restore_b64 rejects malformed base64 input"
 assert_no_file "$STATE_DIR/restore.$$.tar" "cmd_backup_restore_b64 removes temp archive on decode failure"
 
+section "raw TSPU snapshot (clean-room Hunter probes)"
+_raw_bin="$SANDBOX/raw_bin"
+mkdir -p "$_raw_bin"
+cat > "$_raw_bin/curl" <<'MOCK'
+#!/bin/sh
+url=""
+for a; do
+  case "$a" in https://*) url="$a" ;; esac
+done
+mode="${MOCK_RAW_MODE:-clean}"
+case "$mode:$url" in
+  sni_filter:*youtube.com*) printf 'curl: (56) Recv failure: Connection reset by peer\n' >&2; exit 56 ;;
+  flaky:*youtube.com*)
+    cnt=$(cat "$MOCK_RAW_CNT" 2>/dev/null || echo 0)
+    cnt=$((cnt + 1)); echo "$cnt" > "$MOCK_RAW_CNT"
+    if [ "$cnt" = "2" ]; then printf 'curl: (56) Connection reset by peer\n' >&2; exit 56; fi
+    exit 0 ;;
+  whitelist:*ya.ru*) exit 0 ;;
+  whitelist:*) exit 28 ;;
+  *) exit 0 ;;
+esac
+MOCK
+chmod +x "$_raw_bin/curl"
+export MOCK_RAW_CNT="$SANDBOX/raw.cnt"
+printf 'wifi-raw\n' > "$SMART_NET_FILE"
+rm -f "$STATE_DIR/raw_tspu.wifi-raw.tsv"
+_raw_old_path="$PATH"
+PATH="$_raw_bin:$PATH"
+
+_raw_out=$(NFQWS_RAW_REPEATS=3 MOCK_RAW_MODE=sni_filter cmd_probe_raw curl "$_raw_bin/curl" 2>&1)
+assert_contains "$_raw_out" "RAW	youtube.com	rst	0	rst,rst,rst	-	0" "cmd_probe_raw flags youtube.com SNI RST on neutral IP"
+assert_contains "$_raw_out" "RAW_SUMMARY	sni_filter	1	0	0" "cmd_probe_raw summarizes active SNI filter"
+assert_file "$STATE_DIR/raw_tspu.wifi-raw.tsv" "cmd_probe_raw persists ISP baseline snapshot"
+
+_raw_out=$(NFQWS_RAW_REPEATS=3 MOCK_RAW_MODE=clean cmd_probe_raw curl "$_raw_bin/curl" 2>&1)
+assert_contains "$_raw_out" "RAW	youtube.com	ok	0	ok,ok,ok	rst	1" "cmd_probe_raw detects cross-round delta (rst -> ok)"
+assert_contains "$_raw_out" "RAW_SUMMARY	clean	0	0	1" "cmd_probe_raw summarizes clean state with delta=1"
+
+rm -f "$MOCK_RAW_CNT"
+_raw_out=$(NFQWS_RAW_REPEATS=3 MOCK_RAW_MODE=flaky cmd_probe_raw curl "$_raw_bin/curl" 2>&1)
+assert_contains "$_raw_out" "RAW	youtube.com	ok	1	ok,rst,ok	ok	0" "cmd_probe_raw flags flaky disagreement across 3 retries"
+assert_contains "$_raw_out" "RAW_SUMMARY	clean	0	1	0" "cmd_probe_raw reports flaky count"
+
+_raw_out=$(NFQWS_RAW_REPEATS=1 MOCK_RAW_MODE=whitelist cmd_probe_raw curl "$_raw_bin/curl" 2>&1)
+assert_contains "$_raw_out" "RAW_SUMMARY	whitelist	0	0	" "cmd_probe_raw detects whitelist state (ya.ru ok, neutral silent)"
+
+# VPN guard must warn and leave ISP snapshot untouched
+printf 'ya.ru\tok\nyoutube.com\trst\n' > "$STATE_DIR/raw_tspu.wifi-raw.tsv"
+_raw_out=$(vpn_active() { return 0; }; NFQWS_RAW_REPEATS=1 MOCK_RAW_MODE=clean cmd_probe_raw curl "$_raw_bin/curl" 2>&1)
+assert_contains "$_raw_out" "RAW_WARN	vpn_active" "cmd_probe_raw warns when VPN is active"
+assert_contains "$_raw_out" "RAW_SUMMARY	vpn	" "cmd_probe_raw marks summary as vpn"
+assert_contains "$(cat "$STATE_DIR/raw_tspu.wifi-raw.tsv")" "youtube.com	rst" "cmd_probe_raw does not overwrite ISP snapshot while on VPN"
+
+PATH="$_raw_old_path"
+rm -rf "$_raw_bin" "$MOCK_RAW_CNT"
+
 harness_finish
