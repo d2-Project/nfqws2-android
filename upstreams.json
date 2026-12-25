@@ -43,10 +43,10 @@
       "repo": "Flowseal/zapret-discord-youtube",
       "branch": "main",
       "track": "commits",
-      "ref": "25e5ea9d7ac0938bbfbce8e13537cb15f14d227e",
-      "label": "v2.0.0+ (18.12)",
-      "date": "2026-12-18T06:50:46Z",
-      "use": "Пресеты, Lua и списки Flowseal. В youtube_ws и youtube_ws2 после wssize_first_retry используется встроенный wssize_fixer из zapret-antidpi.lua. Старый wssize-compensate.lua оставлен для сохранённых конфигураций. Изменения winws2.exe относятся к Windows."
+      "ref": "88eb5d4a216c6d68ca3acd23a331038b52d3b889",
+      "label": "v2.0.0+ (25.12)",
+      "date": "2026-12-25T15:50:00+03:00",
+      "use": "Пресеты, Lua и списки Flowseal. В youtube_ws и youtube_ws2 после wssize_first_retry используется встроенный wssize_fixer из zapret-antidpi.lua. Старый wssize-compensate.lua оставлен для сохранённых конфигураций. Свежие коммиты до 88eb5d4a2 (service.bat OneDrive, test zapret.ps1) и winws2.exe относятся к Windows."
     },
     {
       "id": "zapret2-next",

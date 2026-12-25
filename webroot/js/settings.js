@@ -346,6 +346,7 @@ let benchSlotsLabel = '';
 let benchResults = {};
 let benchTotalStrats = 0;
 let benchBestStrat = null;
+let benchRunMeta = null;
 let benchSelected = null;
 let benchFast = true;
 let pendingBenchSet = new Set();
@@ -833,6 +834,7 @@ function resetBenchResults(){
   benchResults = {};
   benchTotalStrats = 0;
   benchBestStrat = null;
+  benchRunMeta = null;
   const badge = $('bench-badge');
   if(badge){ badge.hidden = true; badge.textContent = ''; }
   const best = $('bench-best');
@@ -880,6 +882,7 @@ async function runBench(){
   benchCancelled = false;
   benchSlotsLabel = '';
   resetBenchResults();
+  benchRunMeta = { mode: isBenchFast() ? 'fast' : 'full', execMode: '', slots: 0, total: 0 };
 
   updateBenchButtons(true);
 
@@ -889,7 +892,9 @@ async function runBench(){
     const p = l.split('\t');
     if(p[0] === 'BENCH_MODE') {
       // Bench reports concurrent slot count to display in badge
-      benchSlotsLabel = (p[1] === 'parallel' && (+p[2] || 0) > 1) ? ' · ' + t('Параллельно: {0}', +p[2]) : '';
+      const slots = +p[2] || 0;
+      if(benchRunMeta){ benchRunMeta.execMode = p[1] || ''; benchRunMeta.slots = slots; }
+      benchSlotsLabel = (p[1] === 'parallel' && slots > 1) ? ' · ' + t('Параллельно: {0}', slots) : '';
     } else if(p[0] === 'BENCH_WARN') {
       const code = p[1] || '';
       const msg = code === 'whitelist'
@@ -913,6 +918,7 @@ async function runBench(){
       }
     } else if(p[0] === 'BENCH_START') {
       benchTotalStrats = +p[1] || 0;
+      if(benchRunMeta) benchRunMeta.total = benchTotalStrats;
       if(typeof setProgress === 'function') setProgress(2);
       const badge = $('bench-badge');
       if(badge){
@@ -1040,8 +1046,40 @@ async function applyBenchStrategy(name){
 }
 
 function copyBenchReport(){
+  const sorted = Object.values(benchResults).sort((a, b) => b.ok - a.ok || a.avg_ms - b.avg_ms);
+  if(!sorted.length){
+    toast(t('Нет результатов для отчёта'));
+    return;
+  }
+  const failedStart = sorted.filter(it => it.top_fail === 'failed_start');
+  const testedCount = sorted.length - failedStart.length;
+  const totalCount = Math.max(sorted.length, (benchRunMeta && benchRunMeta.total) || benchTotalStrats || 0);
+  const modeKey = (benchRunMeta && benchRunMeta.mode) || (isBenchFast() ? 'fast' : 'full');
+  let modeLine = modeKey === 'fast' ? t('быстрый') : t('полный');
+  if(benchRunMeta && benchRunMeta.execMode === 'parallel' && benchRunMeta.slots > 1){
+    modeLine += ' · ' + t('Параллельно: {0}', benchRunMeta.slots);
+  } else if(benchRunMeta && benchRunMeta.execMode === 'serial'){
+    modeLine += ' · ' + t('Последовательно');
+  }
   const title = t('Автоподбор стратегий');
   let rep = '### ' + title + ' (nfqws2-android)\n\n';
+  if(typeof S !== 'undefined' && S && S.version){
+    rep += t('Версия') + ': ' + S.version + '\n';
+  }
+  rep += t('Режим') + ': ' + modeLine + '\n';
+  rep += t('Проверено стратегий') + ': ' + testedCount + '/' + totalCount + '\n';
+  if(typeof netInfoData !== 'undefined' && netInfoData && (netInfoData.ip || netInfoData.isp || netInfoData.asn)){
+    const netParts = [
+      netInfoData.ip ? netInfoData.ip + (netInfoData.loc ? ' (' + netInfoData.loc + ')' : '') : '',
+      netInfoData.isp || '',
+      netInfoData.asn || ''
+    ].filter(Boolean);
+    if(netParts.length) rep += t('Сеть') + ': ' + netParts.join(' · ') + '\n';
+  }
+  if(failedStart.length){
+    rep += t('Не запустились ({0})', failedStart.length) + ': ' + failedStart.map(it => it.name).join(', ') + '\n';
+  }
+  rep += '\n';
   if(benchBestStrat){
     if(benchBestStrat.quic){
       const {host, verdict} = benchBestStrat.quic;
@@ -1049,11 +1087,6 @@ function copyBenchReport(){
     }
     const bestTitle = typeof strategyName === 'function' ? strategyName(benchBestStrat.name) : benchBestStrat.name;
     rep += `*${t('Победитель')}:* ${bestTitle} (${benchBestStrat.name}) — ${benchBestStrat.ok}/${benchBestStrat.total}, ${benchBestStrat.avg_ms} ${t('мс')}\n\n`;
-  }
-  const sorted = Object.values(benchResults).sort((a, b) => b.ok - a.ok || a.avg_ms - b.avg_ms);
-  if(!sorted.length){
-    toast(t('Нет результатов для отчёта'));
-    return;
   }
   for(const it of sorted){
     const title = typeof strategyName === 'function' ? strategyName(it.name) : it.name;

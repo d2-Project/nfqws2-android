@@ -926,6 +926,12 @@ EN = {
   "SNI-сбросов не замечено": "No SNI resets detected",
   "Прямые запросы к контрольному узлу прошли без обрывов.": "Direct probes to the control host completed without resets.",
   "Нестабильный ответ между повторами (flaky): {0}.": "Unstable outcome across retries (flaky): {0}.",
-  "Изменилось с прошлого снимка в этой сети: {0}.": "Changed since the previous snapshot on this network: {0}."
+  "Изменилось с прошлого снимка в этой сети: {0}.": "Changed since the previous snapshot on this network: {0}.",
+  "Версия": "Version",
+  "быстрый": "fast",
+  "полный": "full",
+  "Последовательно": "Serial",
+  "Проверено стратегий": "Strategies tested",
+  "Не запустились ({0})": "Failed to start ({0})"
 };
 

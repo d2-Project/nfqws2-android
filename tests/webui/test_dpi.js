@@ -423,8 +423,17 @@ let copiedBench = '';
 sandbox.navigator.clipboard = {
   writeText: async txt => { copiedBench = txt; }
 };
+vm.runInContext(`
+  S = Object.assign(S || {}, { version: 'v3.4.1' });
+  benchRunMeta = { mode: 'fast', execMode: 'parallel', slots: 3, total: 3 };
+  benchResults['broken_strat'] = { idx: '2', name: 'broken_strat', ok: 0, total: 0, avg_ms: 0, top_fail: 'failed_start' };
+`, sandbox);
 sandbox.copyBenchReport();
 truthy(copiedBench.includes('Автоподбор стратегий'), 'bench header is present in bench report');
+truthy(copiedBench.includes('Версия: v3.4.1'), 'bench report includes module version');
+truthy(copiedBench.includes('Режим: быстрый · Параллельно: 3'), 'bench report includes fast/full and parallel slot metadata');
+truthy(copiedBench.includes('Проверено стратегий:'), 'bench report includes tested/total strategy count');
+truthy(copiedBench.includes('Не запустились (1): broken_strat'), 'bench report lists strategies that failed to start');
 truthy(copiedBench.includes('fake_tls_auto (fake_tls_auto) — 30/30, 42 мс'), 'winning strategy is reported in bench report');
 
 // ── 5. QUIC & CDN indicators ──────────────────────────────────────────────
