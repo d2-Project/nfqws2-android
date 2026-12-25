@@ -319,10 +319,10 @@ vm.runInContext(editorJsSrc + '\n' + logsJsSrc, logEnv);
   }
   assert(logEls.lg.innerHTML.includes('tk-'), 'real logs.js loadLog() runs syntax highlight into #lg');
 
-  // Verify >400 KB raw escape fallback avoids pathological tokenizer memory
-  mockLogPayload = sampleLine.repeat(5000);
+  // Verify >=150 KB raw escape fallback avoids pathological tokenizer memory
+  mockLogPayload = sampleLine.repeat(2000);
   await logEnv.loadLog();
-  assert(!logEls.lg.innerHTML.includes('<span class="tk-'), 'loadLog() switches to plain esc() at >= 400KB threshold');
+  assert(!logEls.lg.innerHTML.includes('<span class="tk-'), 'loadLog() switches to plain esc() at >= 150KB threshold');
 
   mockLogPayload = '';
   logEls.lg.innerHTML = '';

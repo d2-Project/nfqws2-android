@@ -85,10 +85,8 @@ let wlSum = null;
    told apart from the real one; the verdict card has to say so instead of
    reporting a clean DNS. */
 let dnsTruth = null;
-let dnsRaceByIndex = {};
 let rawResults = {};
 let rawSummary = null;
-let rawMeta = null;
 let rawWarn = '';
 /* Which probe binary the last run found: curl, wget or none. Without curl the
    module can still measure HTTP, TLS and DoT, but DoH, TCP16 and
@@ -711,7 +709,8 @@ function resetTestResults(){
   /* The summary is a list of its own and stays hidden until a run fills it, so
      clearing its markup is not enough — a stale total would outlive the rows. */
   if($('test-wl-sum')){ $('test-wl-sum').innerHTML = ''; $('test-wl-sum').hidden = true; }
-  webResults = {}; tcp16Results = {}; wlResults = {}; wlSum = null; dnsResults = {}; tgResults = {}; tgMedia = null; tgAffinity = null; dnsTruth = null; dnsRaceByIndex = {}; rawResults = {}; rawSummary = null; rawMeta = null; rawWarn = ''; probeTool = '';
+  if($('test-warn')){ $('test-warn').innerHTML = ''; $('test-warn')._html = ''; }
+  webResults = {}; tcp16Results = {}; wlResults = {}; wlSum = null; dnsResults = {}; tgResults = {}; tgMedia = null; tgAffinity = null; dnsTruth = null; rawResults = {}; rawSummary = null; rawWarn = ''; probeTool = '';
   quicStatusResult = null; tlsDiffResult = null; discoveredGoogleVideoCdn = null; discoveredGoogleVideoOrigin = null; discoveredGoogleVideoDelivery = null; discoveredGoogleVideoPool = null;
   const recEl = $('test-recommendation');
   if(recEl){ recEl.hidden = true; recEl.innerHTML = ''; }
@@ -825,7 +824,7 @@ async function runTest(){
   resetTestResults();
   testResultTab = currentTestTab;
   testIncomplete = true;
-  const dnsCountsByIndex = {}, dotByIndex = {};
+  const dnsCountsByIndex = {}, dotByIndex = {}, dnsRaceByIndex = {};
   const hosts = [];
   let tool = '';
 
@@ -913,7 +912,7 @@ async function runTest(){
       syncTestSectionVisibility();
       renderRecommendation();
     } else if(p[0] === 'RAW_NET') {
-      rawMeta = { net: p[1], vpn: p[2] === '1', ctrlIp: p[3] || '1.1.1.1' };
+      /* metadata row acknowledged; state is summarized in RAW_SUMMARY */
     } else if(p[0] === 'RAW' && p.length >= 7) {
       const item = {
         sni: p[1], status: p[2], flaky: p[3] === '1',
@@ -1024,7 +1023,7 @@ async function probeFetch(u, signal){
 async function runTestWebView(targetDomain, runToken = testRunToken){
   const signal = webViewAbortCtrl?.signal;
   const cancelled = () => testCancelled || runToken !== testRunToken || signal?.aborted;
-  setHTML('test-warn', $('test-warn').innerHTML + banner('', 'warn',
+  setHTML('test-warn', banner('', 'warn',
     t('На устройстве нет curl или busybox wget с TLS — проверка идёт через WebView и показывает лишь приблизительную картину.')), false);
   let hosts;
   if(targetDomain){

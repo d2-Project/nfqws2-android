@@ -370,7 +370,9 @@ function spawnRun(cmd, ms, onLine, opts){
       if(rem) take(rem, true);
       if(extraErr) err.push(extraErr);
       while(out.length && out[out.length - 1] === '') out.pop();   // trailing blank before the exit code
-      res({code: rc != null ? rc : (+c || 0), out: out.join('\n'), err: err.join('\n')});
+      const outStr = out.join('\n'), errStr = err.join('\n');
+      out.length = 0; err.length = 0;
+      res({code: rc != null ? rc : (+c || 0), out: outStr, err: errStr});
     };
     const armIdle = () => {
       if(done || !idleMs) return;
@@ -976,6 +978,14 @@ function navigate(page, slide){
     if(typeof stopTest === 'function' && typeof testRunning !== 'undefined' && testRunning) stopTest();
     if(typeof dcStopStability === 'function' && typeof dcStabRunning !== 'undefined' && dcStabRunning) dcStopStability();
   }
+  if(currentPage === 'logs'){
+    if(typeof logLoadToken !== 'undefined') logLoadToken++;
+    const lg = $('lg'); if(lg) lg.innerHTML = '';
+    const ls = $('lg-sum'); if(ls){ ls.innerHTML = ''; ls._html = ''; }
+  }
+  if(currentPage === 'apps'){
+    const pk = $('pk'); if(pk){ pk.innerHTML = ''; pk._html = ''; }
+  }
   closeMenu();
   const d0 = pageDepth(currentPage), d1 = pageDepth(page);
   const ti0 = TOP_PAGES.indexOf(currentPage), ti1 = TOP_PAGES.indexOf(page);
@@ -1258,7 +1268,10 @@ function closeSheet(){
   const el = $(openSheetId);
   el.classList.remove('open');
   el.style.transform = '';
-  if(el.id === 'bench-select-sheet' && $('bench-select-list')) $('bench-select-list').innerHTML = '';
+  if(el.id === 'bench-select-sheet'){
+    if($('bench-select-list')) $('bench-select-list').innerHTML = '';
+    if(typeof pendingBenchSet !== 'undefined' && pendingBenchSet.clear) pendingBenchSet.clear();
+  }
   sheetScrimRelease();
   $('sheet-scrim').classList.remove('show');
   const back = sheetReturnFocus;

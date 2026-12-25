@@ -37,7 +37,7 @@ async function appsInit(){
                     if(pa !== pb || na !== nb){ changed = true; break; }
                   }
                 }
-                pkgsCacheSig = '';
+                pkgsCacheSig = changed ? '' : sig;
                 if(changed){
                   pkgs = next;
                   drawPk(false);

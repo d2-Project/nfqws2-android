@@ -2,7 +2,7 @@
 
 const LOG_SOURCES = [['summary', 'Краткая статистика'], ['service', 'Служба'], ['nfqws', 'Процесс'],
   ['auto', 'Автообучение'], ['debug', 'Отладка']];
-let logSource = store.get('nfq_log_src') || 'service', logLines = '100', logErrors = false;
+let logSource = store.get('nfq_log_src') || 'service', logLines = '100', logErrors = false, logLoadToken = 0;
 if(!LOG_SOURCES.some(s => s[0] === logSource)) logSource = 'service';
 function renderLogChips(){
   const src = t((LOG_SOURCES.find(s => s[0] === logSource) || LOG_SOURCES[1])[1]);
@@ -40,12 +40,14 @@ function statusRows(text){
   }).join('');
 }
 async function loadLog(){
+  const tok = ++logLoadToken;
   renderLogChips();
   const sum = logSource === 'summary';
   $('lg').hidden = sum;
   $('lg-sum').hidden = !sum;
   if(sum){
     const r = await ctlx(['get-logs', 'summary'], 30000);
+    if(tok !== logLoadToken) return;
     setHTML('lg-sum', statusRows(r.code ? '' : r.out) || '<div class="list-item"><span class="li-text"><span class="li-secondary">' +
       esc(r.code ? errText(r, 'Не удалось прочитать журнал') : t('Нет данных')) + '</span></span></div>');
     return;
@@ -53,15 +55,16 @@ async function loadLog(){
   const lg = $('lg');
   if(lg) lg.textContent = t('Загрузка…');
   const r = await ctlx(['get-logs', logSource, logLines].concat(logErrors ? ['errors'] : []), 30000);
+  if(tok !== logLoadToken) return;
   const text = (r.code ? errText(r, 'Не удалось прочитать журнал') : r.out).replace(/\s+$/, '') || t('Журнал пуст');
-  lg.innerHTML = text.length < 400000 ? highlight(text, 'log') : esc(text);
+  lg.innerHTML = text.length < 150000 ? highlight(text, 'log') : esc(text);
   lg.classList.remove('appear'); void lg.offsetWidth; lg.classList.add('appear');
   lg.scrollTop = lg.scrollHeight;
 }
 async function exportLogs(){
   const targetDir = await promptSaveDir('Экспорт журналов');
   if(!targetDir) return;
-  const r = await runAction(window.ksu ? ['export-logs', targetDir] : ['export-logs'], 'Не удалось экспортировать журналы', {ms: 30000});
+  const r = await runAction(window.ksu ? ['export-logs', targetDir, 'path'] : ['export-logs'], 'Не удалось экспортировать журналы', {ms: 30000});
   if(!r) return;
   const parts = r.out.trim().split('\n')[0].split('\t');
   const filename = parts[0] || ('nfqws2-logs-' + Date.now() + '.tar');

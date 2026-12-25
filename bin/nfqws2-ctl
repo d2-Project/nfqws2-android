@@ -411,12 +411,12 @@ case "$1" in
   list-apps) ctl_need ctl_conf; cmd_list_apps "$2" ;;
   get-logs) ctl_need ctl_logs; cmd_get_logs "$2" "$3" "$4" ;;
   xray) ctl_need probe ctl_probe ctl_xray; cmd_xray "${2:-state}" "$3" ;;
-  export-logs) ctl_need net fw bench system ctl_conf ctl_lint ctl_logs; cmd_export_logs "$2" ;;
+  export-logs) ctl_need net fw bench system ctl_conf ctl_lint ctl_logs; cmd_export_logs "$2" "$3" ;;
   wifi-ssid) ctl_need net; current_ssid || exit 1 ;;
   current-network) ctl_need net; current_network_title 2>/dev/null || echo "unknown" ;;
   list-net-strategies) ctl_need net; list_net_strategies ;;
   clear-net-strategies) ctl_need net; clear_net_strategies; echo OK ;;
-  backup-create) ctl_need net fw bench system ctl_conf ctl_lint ctl_logs; cmd_backup_create "$2" "$3" ;;
+  backup-create) ctl_need net fw bench system ctl_conf ctl_lint ctl_logs; cmd_backup_create "$2" "$3" "$4" ;;
   backup-list) ctl_need ctl_logs; cmd_backup_list "$2" ;;
   backup-restore) ctl_need fw ctl_logs; cmd_backup_restore "$2" ;;
   backup-restore-b64) ctl_need fw ctl_logs; cmd_backup_restore_b64 "$2" ;;

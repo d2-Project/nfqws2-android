@@ -588,6 +588,15 @@ rm -rf "$evil_conf" "$evil_strat" "$SANDBOX"/evil_*.tar
 ctl export-logs
 assert_rc 0 "$ctl_rc" "export-logs works"
 
+ctl export-logs path
+assert_rc 0 "$ctl_rc" "export-logs path mode works"
+assert_eq "2" "$(printf '%s\n' "$ctl_out" | awk -F'\t' '{print NF}')" "export-logs path mode omits base64 payload"
+
+ctl backup-create "$(b64 '{}')" path
+assert_rc 0 "$ctl_rc" "backup-create path mode works"
+assert_eq "2" "$(printf '%s\n' "$ctl_out" | awk -F'\t' '{print NF}')" "backup-create path mode omits base64 payload"
+rm -f "$NFQWS_BACKUP_DIR"/nfqws2-logs-*.tar "$NFQWS_BACKUP_DIR"/nfqws2-backup-*.tar
+
 ctl export-logs "$SANDBOX/nonexistent_dir"
 assert_rc 1 "$ctl_rc" "export-logs fails on nonexistent directory"
 assert_contains "$ctl_out" "Папка не существует или в неё нельзя записать" "export-logs prints error message on nonexistent directory"

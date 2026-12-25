@@ -243,7 +243,7 @@ async function createBackup(){
   if(!targetDir) return;
   const ui = {};
   UI_KEYS.forEach(k => { const v = store.get(k); if(v != null) ui[k] = v; });
-  const r = await runAction(window.ksu ? ['backup-create', b64(JSON.stringify(ui)), targetDir] : ['backup-create', b64(JSON.stringify(ui))], 'Не удалось создать копию', {ms: 60000});
+  const r = await runAction(window.ksu ? ['backup-create', b64(JSON.stringify(ui)), targetDir, 'path'] : ['backup-create', b64(JSON.stringify(ui))], 'Не удалось создать копию', {ms: 60000});
   if(!r) return;
   const parts = r.out.trim().split('\n')[0].split('\t');
   const filename = parts[0] || ('nfqws2-backup-' + Date.now() + '.tar');

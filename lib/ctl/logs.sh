@@ -166,8 +166,13 @@ redact_sensitive_file() { # <file> — sanitize secrets/tokens before export
     "$rf" 2>/dev/null || true
 }
 
-cmd_export_logs() { # [target_dir]
+cmd_export_logs() { # [target_dir] [path]
   local dest_dir="${1:-$BACKUP_DIR}"
+  local out_mode="${2:-}"
+  if [ "$dest_dir" = "path" ] && [ -z "$out_mode" ]; then
+    dest_dir="$BACKUP_DIR"
+    out_mode="path"
+  fi
   validate_target_dir "$dest_dir" || return 1
 
   local tmp="$STATE_DIR/export_logs.$$"
@@ -198,9 +203,13 @@ cmd_export_logs() { # [target_dir]
 
   if (cd "$tmp" && tar_cmd -cf "$out_file" .) 2>/dev/null; then
     _exp_done=1
-    printf '%s\t%s\t' "$name" "$out_file"
-    b64e < "$out_file" | tr -d '\r\n'
-    printf '\n'
+    if [ "$out_mode" = "path" ]; then
+      printf '%s\t%s\n' "$name" "$out_file"
+    else
+      printf '%s\t%s\t' "$name" "$out_file"
+      b64e < "$out_file" | tr -d '\r\n'
+      printf '\n'
+    fi
     # log exports are regenerable snapshots: keep the newest 10. Backups are the
     # user's own copies and are never deleted here
     ls -1t "$dest_dir"/nfqws2-logs-*.tar 2>/dev/null | tail -n +11 | while IFS= read -r old; do rm -f "$old"; done
@@ -217,17 +226,22 @@ cmd_export_logs() { # [target_dir]
 # ---------------------------------------------------------------- backup
 # Download archive: config, user lists, apps.list, home nets, strategy edits, imports, ui.json
 BACKUP_LISTS="user exclude ipset ipset_exclude auto probe_hosts probe_ru tcp16 probe_dns probe_tg probe_bench quic_unsupported"
-cmd_backup_create() { # [ui.json in base64] [target_dir]
+cmd_backup_create() { # [ui.json in base64] [target_dir] [path]
   local ui_data=""
   local dest_dir=""
+  local out_mode="${3:-}"
   if [ -n "${1:-}" ]; then
     case "$1" in
       /*) dest_dir="$1" ;;
+      path) out_mode="path" ;;
       *) ui_data="$1" ;;
     esac
   fi
   if [ -n "${2:-}" ]; then
-    dest_dir="$2"
+    case "$2" in
+      path) out_mode="path" ;;
+      *) dest_dir="$2" ;;
+    esac
   fi
   dest_dir="${dest_dir:-$BACKUP_DIR}"
   validate_target_dir "$dest_dir" || return 1
@@ -264,9 +278,13 @@ cmd_backup_create() { # [ui.json in base64] [target_dir]
   _bak_done=1
   rm -rf "$tmp"
   trap - EXIT INT TERM
-  printf '%s\t%s\t' "$name" "$dest_dir/$name"
-  b64e < "$dest_dir/$name" | tr -d '\r\n'
-  printf '\n'
+  if [ "$out_mode" = "path" ]; then
+    printf '%s\t%s\n' "$name" "$dest_dir/$name"
+  else
+    printf '%s\t%s\t' "$name" "$dest_dir/$name"
+    b64e < "$dest_dir/$name" | tr -d '\r\n'
+    printf '\n'
+  fi
 }
 cmd_backup_list() { # [target_dir]
   local dir="${1:-$BACKUP_DIR}"

@@ -16,7 +16,17 @@ class SStream {
   eatWhile(m){ const s = this.pos; while(this.eat(m) !== undefined); return this.pos > s; }
   eatSpace(){ const s = this.pos; while(this.pos < this.string.length && /[\s ]/.test(this.string.charAt(this.pos))) this.pos++; return this.pos > s; }
   skipToEnd(){ this.pos = this.string.length; }
-  match(re){ const m = this.string.slice(this.pos).match(re); if(m && m.index === 0){ this.pos += m[0].length; return m; } return null; }
+  match(re){
+    if(re.sticky){
+      re.lastIndex = this.pos;
+      const m = re.exec(this.string);
+      if(m){ this.pos += m[0].length; return m; }
+      return null;
+    }
+    const m = this.string.slice(this.pos).match(re);
+    if(m && m.index === 0){ this.pos += m[0].length; return m; }
+    return null;
+  }
   current(){ return this.string.slice(this.start, this.pos); }
 }
 const HL = (() => {
@@ -144,26 +154,41 @@ const HL = (() => {
   const logWarnWords = wordRe(['retrans', 'threshold', 'reached', 'timeout', 'retry', 'watchdog', 'netwatch']);
   const logErrorWords = wordRe(['failed', 'error', 'fatal', 'critical', 'ошибка', 'ошибки', 'упал', 'отсутствуют']);
   const looksLikeDomain = s => /[A-Za-z]/.test(s) && s.includes('.') && !s.includes('..');
+  const logTs1 = /\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\]/y;
+  const logTs2 = /\d{2}\.\d{2}\.\d{4}\s+\d{2}:\d{2}:\d{2}/y;
+  const logTs3 = /\d{4}-\d{2}-\d{2}[T\s]\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?/y;
+  const logTs4 = /\d{2}:\d{2}:\d{2}/y;
+  const logArrow = /(?:<==|==>|<=>|<=|>=|=>|=<)/y;
+  const logIp = /\d+\.\d+\.\d+\.\d+(?::\d+)?/y;
+  const logUuid = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/iy;
+  const logHexLong = /[0-9a-f]{12,}(?![A-Za-z0-9_.-])/iy;
+  const logFrac = /\d+\/\d+/y;
+  const logNum = /\d+(?![A-Za-z0-9_.-])/y;
+  const logHexPref = /0x[0-9a-f]+/iy;
+  const logNotBr = /[^\]]/;
+  const logNotPar = /[^)]/;
+  const logWord = /[\w\-./Ѐ-ӿ]/;
   const log = {start: () => ({}), token: st => {
-    if(st.peek() === ':' || st.peek() === '='){ st.next(); return 'operator'; }
+    const pk = st.peek();
+    if(pk === ':' || pk === '='){ st.next(); return 'operator'; }
     if(st.sol()){
-      if(st.match(/^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\]/)) return 'atom';
-      if(st.match(/^\d{2}\.\d{2}\.\d{4}\s+\d{2}:\d{2}:\d{2}/)) return 'atom';
-      if(st.match(/^\d{4}-\d{2}-\d{2}[T\s]\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?/)) return 'atom';
-      if(st.match(/^\d{2}:\d{2}:\d{2}/)) return 'atom';
+      if(st.match(logTs1)) return 'atom';
+      if(st.match(logTs2)) return 'atom';
+      if(st.match(logTs3)) return 'atom';
+      if(st.match(logTs4)) return 'atom';
     }
-    if(st.peek() === '['){ st.next(); st.eatWhile(/[^\]]/); if(st.peek() === ']') st.next(); return 'bracket'; }
-    if(st.peek() === '('){ st.next(); st.eatWhile(/[^)]/); if(st.peek() === ')') st.next(); return 'comment'; }
-    if(st.match(/^(<==|==>|<=>|<=|>=|=>|=<)/)) return 'operator';
-    if(st.match(/^\d+\.\d+\.\d+\.\d+(?::\d+)?/)) return 'number';
-    if(st.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i)) return 'string-2';
-    if(st.match(/^[0-9a-f]{12,}(?![A-Za-z0-9_.-])/i)) return 'string-2';
-    if(st.match(/^\d+\/\d+/)) return 'number';
-    if(st.match(/^\d+(?![A-Za-z0-9_.-])/)) return 'number';
-    if(st.match(/^0x[0-9a-f]+/i)) return 'number';
+    if(pk === '['){ st.next(); st.eatWhile(logNotBr); if(st.peek() === ']') st.next(); return 'bracket'; }
+    if(pk === '('){ st.next(); st.eatWhile(logNotPar); if(st.peek() === ')') st.next(); return 'comment'; }
+    if(st.match(logArrow)) return 'operator';
+    if(st.match(logIp)) return 'number';
+    if(st.match(logUuid)) return 'string-2';
+    if(st.match(logHexLong)) return 'string-2';
+    if(st.match(logFrac)) return 'number';
+    if(st.match(logNum)) return 'number';
+    if(st.match(logHexPref)) return 'number';
     const ch = st.next();
     if(ch === undefined) return null;
-    st.eatWhile(/[\w\-./Ѐ-ӿ]/);
+    st.eatWhile(logWord);
     const cur = st.current();
     if(st.peek() === '=') return 'def';
     if(logLevels.test(cur)){
@@ -424,9 +449,11 @@ function dedupEditorList(){
   highlightEditor();
   updateEditorDirty();
   if(editorSearchQuery) onEditorSearchInput();
+  dedupUndoActive = true;
   toast(t('Удалено дубликатов: {0}', dupes), {
     label: t('Отмена'),
     fn: () => {
+      dedupUndoActive = false;
       if(editorCtx && !editorSaving){
         ta.value = prevText;
         highlightEditor();
@@ -517,8 +544,13 @@ async function openEditorWith(o){
 }
 /* Clear the text before closing: animating a layer hundreds of thousands of pixels tall kills the WebView */
 const LARGE_FILE = 50000;
+let dedupUndoActive = false;
 function teardownEditor(large){
   closeEditorSearch();
+  if(dedupUndoActive){
+    dedupUndoActive = false;
+    if(typeof dismissSnack === 'function') dismissSnack();
+  }
   const panel = $('editor-panel'), box = $('code-edit'), ta = $('panel-editor-text'), pre = $('ce-hl');
   if(document.activeElement === ta) ta.blur();
   if(large) panel.style.transition = 'none';
