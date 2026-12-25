@@ -1,6 +1,6 @@
 {
   "about": "Что взято из чужих проектов и до какой версии. Обновляется при каждом переносе изменений; читает трекер обновлений и тесты целостности.",
-  "updated": "2026-12-25",
+  "updated": "2026-12-26",
   "module": "nfqws2-android v3.4.0",
   "projects": [
     {
@@ -9,10 +9,10 @@
       "repo": "bol-van/zapret2",
       "branch": "master",
       "track": "commits",
-      "ref": "17b86c5b498e54983db59d27f6affc1cbaa5f1b2",
-      "label": "v1.0.9+ (24.12)",
-      "date": "2026-12-24T16:46:07Z",
-      "use": "Сборка nfqws2 закреплена на 17b86c5b4. Перенесены правки Lua (is_dpi_redirect перенесён из zapret-auto.lua в zapret-lib.lua, добавлены array_append/make_separator_list/sysname, обновлён http_dissect_reply). В nfq2/desync.c: фикс проверки окна TCP, поддержка TLS reasm с дополнительными данными 0-RTT и запрет сборки сверх max reasm buffer; nfq2/andr/* перенесён в nfq2/compat/andr/*. Патчи 001 (Keenetic fastpath) и 002 (скобки Clang) удалены; оставлен только минимальный 003-android-clang.patch (выравнивание packed IPv6 в nfq2/checksum.c)."
+      "ref": "bf03efeff68a1adc6663b0792866666bfab5143b",
+      "label": "v1.0.9+ (26.12)",
+      "date": "2026-12-26T00:15:49+03:00",
+      "use": "Сборка nfqws2 закреплена на bf03efeff. Перенесены правки lua/zapret-lib.lua (обобщён array_append(...), добавлены table_append(...) и tokenize(s, match)). C-код ядра не менялся с 17b86c5b4 (поддержка TLS reasm с 0-RTT, фикс проверки TCP-окна, nfq2/compat/andr/*; оставлен только 003-android-clang.patch). Новый lua/zapret-checker.lua (пример blockcheck для --interpreter и nftables) не переносился."
     },
     {
       "id": "ext",
@@ -66,10 +66,10 @@
       "branch": "main",
       "path": "files/Zapret2/zapret2",
       "track": "commits",
-      "ref": "1a336654ee7b276684e25173ad453d2f052cfb1c",
-      "label": "v5.139+ (24.12)",
-      "date": "2026-12-24T21:40:46Z",
-      "use": "Обновления Steer и CHANGELOG относятся к роутерам. В files/Zapret2/zapret2 содержимое не изменилось."
+      "ref": "3e7ce0cef1b919dabbefa4b0fa3ef85e44e81b08",
+      "label": "v5.142 (25.12)",
+      "date": "2026-12-25T23:31:02+05:00",
+      "use": "В v5.141–v5.142 — обновления только ZapretManager_LuCI.sh и CHANGELOG.md (MASQUE, Steer, WireGuard QR на роутерах). В files/Zapret2/zapret2 содержимое не изменилось."
     },
     {
       "id": "nfqws2-keenetic",
@@ -88,10 +88,10 @@
       "repo": "Dushnilin/tachyon",
       "branch": "main",
       "track": "commits",
-      "ref": "5bd093d458c382ed70900f8785e634a91c323885",
-      "label": "v2.0.5-beta.7 (24.12)",
-      "date": "2026-12-24T19:56:12Z",
-      "use": "В v2.0.5-beta.2–beta.7 — фиксы диагностики/трассировщика OpenWrt, документация вкладок UI, vk-хэши для wdtt/csqtt, проброс xmc/mcp и правки clippy/Rust. Компоненты OpenWrt/tachyon-core к Android NFQUEUE не относятся, переносить нечего."
+      "ref": "3dea24f74d0732fe9d2947ab1db16c3f8c6b1cc3",
+      "label": "v2.0.5-beta.8+ (25.12)",
+      "date": "2026-12-25T23:19:02+03:00",
+      "use": "До 3dea24f74 — рефакторинг Rust-модулей (api, diagnostics, store, core_mgr, config_gen, ubus_bridge), новый standalone UI и uTP/BitTorrent (tachyon-stream), фикс Amnezia Premium. К Android NFQUEUE не относятся, переносить нечего."
     },
     {
       "id": "bindhosts",
@@ -122,10 +122,10 @@
       "branch": "main",
       "path": "strategies/nfqws2",
       "track": "commits",
-      "ref": "00fe8ed110cf1f6b0d73a880811920272ab959ad",
-      "label": "v0.3.5 (23.12)",
-      "date": "2026-12-23T22:11:56Z",
-      "use": "Перенесены circular2, EXP6–EXP14 и rtk_mmsk. В v0.3.5 перенесён фикс lua/fake-switch.lua: проброс дополнительных аргументов old_arg (кроме mode/max_repeats/pattern) в вызов fake(ctx, desync). Правки game-profiles/*.args, OpenWrt-скриптов и alt7 --ipcache не переносились."
+      "ref": "3fedb34b736b1bfb43407d59dd190b6cba755bc0",
+      "label": "v0.3.6 (25.12)",
+      "date": "2026-12-25T01:35:45Z",
+      "use": "Перенесены circular2, EXP6–EXP14 и rtk_mmsk, а также фикс lua/fake-switch.lua (проброс old_arg). В v0.3.6 обновлены только OpenWrt-скрипты (menu_mktemp, сокращение форков в tgws.sh/dns.sh/lists.sh, as.sh, sync-repo.py); стратегии strategies/nfqws2/*.conf и lua/ не менялись."
     },
     {
       "id": "netzapret",
@@ -133,10 +133,10 @@
       "repo": "RixyPow/netzapret",
       "branch": "master",
       "track": "commits",
-      "ref": "dad5a520e7d986a715fab111d2f840e381aa33a5",
-      "label": "v1.13.2+ (24.12)",
-      "date": "2026-12-24T23:05:27Z",
-      "use": "Из снимка Zapret GUI 22.0.1.95 (fe54476b8) перенесён фикс TH_PSH → TH_PUSH в lua/custom_funcs.lua (5 мест в discord_window_collapse и discord_ultimate_combo; в zapret-lib.lua определена именно TH_PUSH). Багов bitright и _cond_cond_code в нашем lua/ нет. Остальные изменения (C#/WPF/WinDivert/sing-box/tg-ws-proxy-rs/DNS-сторож Windows) к Android NFQUEUE не относятся."
+      "ref": "52326318be62b95f44b009beb339b25ade87979e",
+      "label": "v1.14.0+ (26.12)",
+      "date": "2026-12-26T02:09:41+03:00",
+      "use": "До 52326318b (v1.14.0, MCP 1.4.0, collector-mod, анимации GUI, отсеивание IPv4-mapped loopback DNS WARP) — изменения только Windows C#/WPF/sing-box и модов. Бамп winws2 v1.0.9-309-g126e27b-native включает те же правки desync.c от bol-van, что уже закреплены в zapret2 (bf03efeff). Ранее перенесён фикс TH_PSH → TH_PUSH в lua/custom_funcs.lua."
     },
     {
       "id": "dpi-detector",
