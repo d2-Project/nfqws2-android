@@ -30,7 +30,7 @@ jobs:
             luajit -bl "$f" >/dev/null || { echo "::error file=$f::luajit syntax error"; rc=1; }
           done
           (cd lua && luajit -e "dofile('../tests/lua/luajit-prelude.lua')" \
-            -e "dofile('zapret-lib.lua') dofile('zapret-antidpi.lua') dofile('zapret-auto.lua') dofile('z2k-circumvolve.lua') dofile('z2k-quic-crypto.lua') dofile('../tests/lua/test_circumvolve.lua')") \
+            -e "dofile('zapret-lib.lua') dofile('zapret-antidpi.lua') dofile('zapret-auto.lua') dofile('z2k-circumvolve.lua') dofile('z2k-quic-crypto.lua') dofile('zapret-custom.lua') dofile('z2k-modern-core.lua') dofile('../tests/lua/test_circumvolve.lua')") \
             || { echo "::error::LuaJIT test_circumvolve.lua failed"; rc=1; }
           smart_h=$(mktemp -d)
           mkdir -p "$smart_h/state" "$smart_h/smart" "$smart_h/logs"

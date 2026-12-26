@@ -249,7 +249,7 @@ assert_contains "$calls" "--daemon --pidfile=$STATE_DIR/bench_slot.0.pid" "slot 
 assert_contains "$calls" "--qnum=301" "slot 0 binds the queue after the service's one"
 assert_contains "$calls" "--qnum=302" "slot 1 binds the next queue"
 assert_not_contains "$calls" "--qnum=303" "no third instance with two slots"
-assert_contains "$calls" "--debug=@$STATE_DIR/bench_slot.0.log" "slot 0 logs to its own file, not the service log"
+assert_not_contains "$calls" "--debug=" "slot 0 omits packet-level --debug log at LOG_LEVEL=0"
 assert_contains "$calls" "--hostlist-exclude=$LISTS_DIR/exclude.list" "the bench measures MODE_ALL, not the user's auto list"
 assert_eq "0" "$(printf '%s\n' "$calls" | grep -c 'dpi-desync=split2')" "the leftover tail of a multi-line value never reaches the engine"
 assert_eq "0" "$(printf '%s\n' "$calls" | grep -- '--qnum=30[12]' | grep -c 'smartstat')" "parallel bench slots do not inject smartstat overhead"

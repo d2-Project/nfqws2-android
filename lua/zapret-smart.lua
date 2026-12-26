@@ -652,7 +652,7 @@ local function save()
 		local slot, host = k:match("^([^|]+)|(.*)$")
 		local cool = {}
 		for v, u in pairs(r.cool) do
-			if u > t then cool[v] = u else r.cool[v] = nil; r.cooln[v] = nil end
+			if u > t then cool[v] = u else r.cool[v] = nil end
 		end
 		if r.fam_ban then
 			for fam, u in pairs(r.fam_ban) do
