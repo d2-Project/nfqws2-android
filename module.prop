@@ -1,7 +1,7 @@
 id=nfqws2-android
 name=nfqws2 for Android
-version=v3.4.0
-versionCode=3400
+version=v3.4.1
+versionCode=3410
 author=deathwatcher
 description=Обход DPI на базе nfqws2.
 updateJson=https://raw.githubusercontent.com/d2-Project/nfqws2-android/main/update.json

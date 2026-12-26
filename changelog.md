@@ -1,3 +1,19 @@
+### Изменения в v3.4.1:
+
+RU
+
+- Добавлены диагностика X-Ray, конструктор стратегий и «Сырой ТСПУ»
+- Добавлены стратегии circular_triple, circular2, EXP6–EXP14, RTK MMSK и RCK
+- Обновлён zapret2 (bf03efeff), апстримы и WebUI
+- Исправлены утечки памяти/диска и проведена оптимизация
+
+EN
+
+- Added X-Ray diagnostics, strategy builder, and Raw TSPU checks
+- Added circular_triple, circular2, EXP6–EXP14, RTK MMSK, and RCK presets
+- Updated zapret2 (bf03efeff), upstreams, and WebUI
+- Fixed memory/disk leaks and optimized performance
+
 ### Изменения в v3.4.0:
 
 RU
