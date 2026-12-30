@@ -1227,6 +1227,40 @@ printf 'one.com\ntwo.com\nfour.com\nfive.com\n' > "$LISTS_DIR/cache_a.list"
 assert_eq "4 1" "$(list_counts "$LISTS_DIR/cache_a.list" "$LISTS_DIR/cache_b.list")" "modified file invalidates only its stale entry"
 rm -f "$LISTS_DIR/cache_a.list" "$LISTS_DIR/cache_b.list"
 
+section "NFQWS_ARGS_SYN ordering and validation"
+conf_reset
+cat > "$CONFFILE" <<EOF
+NFQWS_BASE_ARGS="--lua-init=@$LUA_DIR/zapret-lib.lua --lua-init=@$LUA_DIR/zapret-antidpi.lua"
+NFQWS_ARGS="--filter-tcp=443 --filter-l7=tls --payload=tls_client_hello --lua-desync=multisplit:pos=1"
+NFQWS_ARGS_QUIC=""
+NFQWS_ARGS_UDP=""
+NFQWS_ARGS_IPSET=""
+NFQWS_ARGS_CUSTOM="--filter-tcp=443 --filter-l7=tls --hostlist-domains=googlevideo.com --payload=tls_client_hello --lua-desync=multisplit:pos=1"
+NFQWS_ARGS_SYN="--filter-tcp=443 --ipset-ip=142.250.0.0/15 --payload=empty --lua-desync=synack:repeats=2"
+NFQWS_EXTRA_ARGS=""
+EOF
+reload_conf
+_syn_args=$(_startup_args)
+_syn_order=$(printf '%s\n' "$_syn_args" | awk '{
+  for (i = 1; i <= NF; i++) {
+    if ($i ~ /--lua-desync=multisplit/) main = i
+    if ($i ~ /--lua-desync=synack/) syn = i
+    if ($i == "--new") last_new = i
+  }
+  print (main > 0 && last_new > main && syn > last_new) ? "ok" : ("bad:" main ":" last_new ":" syn)
+}')
+assert_eq "ok" "$_syn_order" "_startup_args emits NFQWS_ARGS_SYN as the final profile after NFQWS_ARGS"
+NFQWS_ARGS_SYN="--filter-tcp=443 --new --payload=empty --lua-desync=synack:repeats=2"
+validate_args_conf >/dev/null 2>&1
+assert_rc 1 $? "validate_args_conf rejects --new inside NFQWS_ARGS_SYN"
+NFQWS_ARGS_SYN=""
+validate_conf_file "$STRATEGIES_DIR/vt_soft_crck_v6.conf" >/dev/null 2>&1
+assert_rc 0 $? "validate_conf_file accepts updated vt_soft_crck_v6.conf"
+validate_conf_file "$STRATEGIES_DIR/vt_soft_crck_v6_long.conf" >/dev/null 2>&1
+assert_rc 0 $? "validate_conf_file accepts vt_soft_crck_v6_long.conf"
+conf_reset
+reload_conf
+
 . "$HERE/review_cases.sh"
 harness_finish
 

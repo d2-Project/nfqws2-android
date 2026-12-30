@@ -722,4 +722,25 @@ _tr_cmdline_hits=$(grep -nE 'tr[^|;]*<[^|;]*/cmdline' $files 2>/dev/null | sed "
 assert_eq "" "$(printf '%s' "$_tr_cmdline_hits" | sed 's/^ *//; s/ *$//')" \
   "no shipped shell script redirects /proc/<pid>/cmdline directly into tr"
 
+section "VTU Wave 2: vt_soft_crck_v6_long, Meta QUIC, ip_ttl=18, NFQWS_ARGS_SYN"
+VTL_CONF="$REPO_DIR/strategies/vt_soft_crck_v6_long.conf"
+assert_file "$REPO_DIR/lua/vt-long.lua" "lua/vt-long.lua exists"
+for fn in vt_alt_failure vt_hint vt_synack vt_hint_failure vt_long_hello vt_long_reset; do
+  assert_contains "$(cat "$REPO_DIR/lua/vt-long.lua")" "function $fn(" "vt-long.lua defines $fn"
+done
+assert_contains "$(cat "$REPO_DIR/lua/vt-long.lua")" "VT_HINT_MAX_NETS" "vt-long.lua bounds hint net table"
+assert_contains "$(cat "$REPO_DIR/lua/vt-long.lua")" "VT_NOSA_MAX" "vt-long.lua bounds synack backoff table"
+assert_file "$VTL_CONF" "vt_soft_crck_v6_long strategy config exists"
+assert_not_contains "$(cat "$VTL_CONF")" "tls_clienthello_max_ru.bin" "vt_soft_crck_v6_long uses web_max_ru instead of max_ru"
+assert_contains "$(cat "$VTL_CONF")" "tls_clienthello_web_max_ru.bin" "vt_soft_crck_v6_long uses genuine tls_clienthello_web_max_ru.bin"
+assert_contains "$(grep -A2 -- '--payload=http_req' "$VTL_CONF")" "http_iana" "vt_soft_crck_v6_long uses HTTP blob for http_req payload"
+assert_contains "$(cat "$VTL_CONF")" "ip_ttl=18:ip6_autottl=-2,3-20:repeats=8" "vt_soft_crck_v6_long pins QUIC ip_ttl=18"
+assert_contains "$(cat "$VTL_CONF")" "ip_ttl=18:repeats=16" "vt_soft_crck_v6_long includes Meta QUIC repeats=16"
+assert_contains "$(cat "$VTL_CONF")" "NFQWS_ARGS_SYN=" "vt_soft_crck_v6_long places vt_synack in NFQWS_ARGS_SYN"
+assert_contains "$(cat "$REPO_DIR/strategies/meta.tsv")" "vt_soft_crck_v6_long	JagKubarev	JagKubarev/vpn-tethering-ultra" "meta.tsv attributes vt_soft_crck_v6_long"
+assert_contains "$(cat "$VT_CONF")" "ip_ttl=18:ip6_autottl=-2,3-20:repeats=6" "vt_soft_crck_v6 pins QUIC ip_ttl=18"
+assert_contains "$(cat "$VT_CONF")" "ip_ttl=18:repeats=16" "vt_soft_crck_v6 includes Meta QUIC repeats=16"
+assert_contains "$(cat "$VT_CONF")" "NFQWS_ARGS_SYN=" "vt_soft_crck_v6 moves synack into NFQWS_ARGS_SYN"
+assert_not_contains "$(awk '/^NFQWS_ARGS_CUSTOM="/{f=1} f{print} f && /"$/ && !/^NFQWS_ARGS_CUSTOM="/{f=0}' "$VT_CONF")" "synack" "vt_soft_crck_v6 removes shadowing synack from NFQWS_ARGS_CUSTOM"
+
 harness_finish

@@ -26,6 +26,7 @@ set_defaults() {
   : "${WAKELOCK:=0}"
   : "${HOME_WIFI:=0}"
   : "${ENABLE_HOTSPOT:=1}"
+  : "${NFQWS_ARGS_SYN:=}"
   : "${NET_STRATEGY:=0}"
   : "${VPN_PAUSE:=0}"
   : "${META_QUIC_REJECT:=1}"
@@ -270,7 +271,7 @@ load_conf_fast() {
 
 validate_args_conf() {
   local v var
-  for var in NFQWS_BASE_ARGS NFQWS_ARGS NFQWS_ARGS_QUIC NFQWS_ARGS_UDP NFQWS_EXTRA_ARGS NFQWS_ARGS_IPSET; do
+  for var in NFQWS_BASE_ARGS NFQWS_ARGS NFQWS_ARGS_QUIC NFQWS_ARGS_UDP NFQWS_EXTRA_ARGS NFQWS_ARGS_IPSET NFQWS_ARGS_SYN; do
     eval "v=\$$var"
     case "$v" in
       *--new*) echo "--new cannot be used in $var. Use NFQWS_ARGS_CUSTOM"; return 1 ;;
@@ -298,6 +299,7 @@ conf_trusted_paths_ok() { # <conf file> -> prints offenders, 0 when all are trus
     NFQWS_ARGS_UDP=""
     NFQWS_ARGS_IPSET=""
     NFQWS_ARGS_CUSTOM=""
+    NFQWS_ARGS_SYN=""
     NFQWS_EXTRA_ARGS=""
     . "$1" >/dev/null 2>&1 || exit 1
     print_safe "$NFQWS_BASE_ARGS"
@@ -306,6 +308,7 @@ conf_trusted_paths_ok() { # <conf file> -> prints offenders, 0 when all are trus
     print_safe "$NFQWS_ARGS_UDP"
     print_safe "$NFQWS_ARGS_IPSET"
     print_safe "$NFQWS_ARGS_CUSTOM"
+    print_safe "$NFQWS_ARGS_SYN"
     print_safe "$NFQWS_EXTRA_ARGS"
   ) || return 1
   print_safe "$args" | awk -v modroot="$MODDIR/" -v logroot="$LOG_DIR/" -v stroot="$STATE_DIR/" '
@@ -586,13 +589,14 @@ lists_dedup() {
 }
 
 _startup_args() {
-  local base tcp quic udp extra custom ipset
+  local base tcp quic udp extra custom ipset syn
   base=$(norm_args "$NFQWS_BASE_ARGS")
   tcp=$(norm_args "$NFQWS_ARGS")
   quic=$(norm_args "$NFQWS_ARGS_QUIC")
   udp=$(norm_args "$NFQWS_ARGS_UDP")
   extra=$(norm_args "$NFQWS_EXTRA_ARGS")
   custom=$(norm_args "$NFQWS_ARGS_CUSTOM")
+  syn=$(norm_args "${NFQWS_ARGS_SYN:-}")
   ipset=""
   if [ -n "$NFQWS_ARGS_IPSET" ]; then
     if [ -s "$LISTS_DIR/ipset.list" ] && awk '/^[[:space:]]*(#|$)/ { next } { found = 1; exit } END { exit !found }' "$LISTS_DIR/ipset.list" 2>/dev/null; then
@@ -636,6 +640,8 @@ _startup_args() {
 
   [ -n "$ipset" ] && args="$args $tcp $ipset $ipset_ex --ipset-ip=0.0.0.0 --new"
   args="$args $tcp $extra"
+  # Trailing SYN-only profile runs last so it never shadows L7/TLS profiles above.
+  [ -n "$syn" ] && args="$args --new $syn"
 
   print_safe "$args" | tr -s ' ' | lists_dedup | stat_inject | hotspot_fool_inject | ttl_inject
 }
@@ -728,7 +734,7 @@ get_strategy_packet_limits() { # [conffile]
 collect_capture_ports() { # <proto: tcp|udp> [args_string]
   local proto="${1:-tcp}" args="${2:-}"
   if [ -z "$args" ]; then
-    args="$NFQWS_ARGS $NFQWS_ARGS_QUIC $NFQWS_ARGS_UDP $NFQWS_ARGS_CUSTOM"
+    args="$NFQWS_ARGS $NFQWS_ARGS_QUIC $NFQWS_ARGS_UDP $NFQWS_ARGS_CUSTOM ${NFQWS_ARGS_SYN:-}"
   fi
   print_safe "$args" | awk -v proto="$proto" '
     BEGIN { pat = "--filter-" proto "=" }
@@ -987,7 +993,7 @@ list_imports() {
 
 # Keys defining the bypass itself; the rest are module settings, identical for
 # all strategies and taken from the live config on switch (see USER_KEYS).
-STRATEGY_KEYS="NFQWS_BASE_ARGS NFQWS_ARGS NFQWS_ARGS_QUIC NFQWS_ARGS_UDP NFQWS_ARGS_IPSET NFQWS_ARGS_CUSTOM"
+STRATEGY_KEYS="NFQWS_BASE_ARGS NFQWS_ARGS NFQWS_ARGS_QUIC NFQWS_ARGS_UDP NFQWS_ARGS_IPSET NFQWS_ARGS_CUSTOM NFQWS_ARGS_SYN"
 
 # Unsupported long options in a file, one per line, checked against the binary
 # (option names are strings in it); if the binary isn't nfqws2 (no "lua-desync"),
