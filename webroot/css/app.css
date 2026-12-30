@@ -92,7 +92,7 @@ pre.appear > * { animation: none; }
 }
 @media (min-height: 600px) {
   #strategy-body > [role="tabpanel"] { flex: 1 1 auto; min-height: 112px; }
-  #strategy-list, #catalog-list { min-height: 112px; }
+  #strategy-list, #catalog-list { flex: 1 1 auto; min-height: 112px; }
 }
 @media (max-height: 599px) {
   #strategy-body > [role="tabpanel"], #bench-select-list,

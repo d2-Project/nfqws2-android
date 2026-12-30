@@ -93,6 +93,7 @@ module.exports = async function material(browser, index, stub) {
         const scroll = [$('strategy-list'),$('strat-presets-view'),$('strategy-body')].find(el =>
           getComputedStyle(el).overflowY === 'auto' && el.scrollHeight > el.clientHeight);
         if(!scroll) return false;
+        if(innerHeight >= 600 && scroll.id !== 'strategy-list') return false;
         scroll.scrollTop = scroll.scrollHeight;
         const end = $('strategy-list').querySelectorAll('input.radio');
         const last = end[end.length - 1].getBoundingClientRect();
