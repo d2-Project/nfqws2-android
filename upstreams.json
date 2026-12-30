@@ -147,7 +147,7 @@
       "ref": "d15e19fa6d714173afd98e23d81bc29cd5909348",
       "label": "rust (26.12)",
       "date": "2026-12-26T14:17:54Z",
-      "use": "Схема проверок tests 0-8 и правила вердиктов перенесены в lib/ctl/probe.sh. До d15e19fa6 в Rust-апстриме обновлены зависимости (rustls, hyper, p256, x25519-dalek, serde-saphyr, Rust 1.101.0) и ужесточены пробники/классификатор (кандидаты на перенос в probe.sh: не считать пустой SNI TLS alert AS-баном, отклонять https→http редиректы и не сдвигать стадию на TLS alert / 0 байт)."
+      "use": "Схема проверок tests 0-8 и правила вердиктов перенесены в lib/ctl/probe.sh. Из 16870e791 перенесена проверка схем редиректов (_redirect_scheme_bad): отклоняются не-http(s) схемы и даунгрейд https→http на TLS 1.2/1.3. Фикс empty-SNI TLS alert не нужен (_wl_base шлёт example.com, а ban_hit смотрит только на connect-ошибки); фикс stream.rs относится к Rust-сокету."
     },
     {
       "id": "kinlay0",

@@ -1449,6 +1449,7 @@ section "probe_attempt: a redirect to another site is a stub"
 mkdir -p "$SANDBOX/pa_state" "$SANDBOX/pa_lists"
 awk '/^is_block_notice\(\)/,/^}$/' "$MODDIR/lib/ctl/probe.sh" > "$SANDBOX/pa_helpers.sh"
 awk '/^_redirect_allowed\(\)/,/^}$/' "$MODDIR/lib/ctl/probe.sh" >> "$SANDBOX/pa_helpers.sh"
+awk '/^_redirect_scheme_bad\(\)/,/^}$/' "$MODDIR/lib/ctl/probe.sh" >> "$SANDBOX/pa_helpers.sh"
 awk '/^_probe_tls_curl\(\)/,/^}$/' "$MODDIR/lib/ctl/probe.sh" >> "$SANDBOX/pa_helpers.sh"
 awk '/^probe_attempt\(\)/,/^}$/' "$MODDIR/lib/ctl/probe.sh" >> "$SANDBOX/pa_helpers.sh"
 cat >> "$SANDBOX/pa_helpers.sh" <<'X'
@@ -1475,6 +1476,18 @@ case "${MOCK_PA:-}" in
     exit 0 ;;
   exc_dzen)
     printf '\nREDIRECT_URL:\nEFFECTIVE_URL:https://sso.passport.yandex.ru/\nHTTP_CODE:200\n'
+    exit 0 ;;
+  https_downgrade)
+    printf '\nREDIRECT_URL:http://example.com/stub\nEFFECTIVE_URL:http://example.com/stub\nHTTP_CODE:200\n'
+    exit 0 ;;
+  non_http_redir)
+    printf '\nREDIRECT_URL:file:///etc/passwd\nEFFECTIVE_URL:file:///etc/passwd\nHTTP_CODE:200\n'
+    exit 0 ;;
+  http_to_https)
+    printf '\nREDIRECT_URL:\nEFFECTIVE_URL:https://example.com/\nHTTP_CODE:200\n'
+    exit 0 ;;
+  rel_colon_redir)
+    printf '\nREDIRECT_URL:/login?next=a:b\nEFFECTIVE_URL:https://example.com/login?next=a:b\nHTTP_CODE:200\n'
     exit 0 ;;
   sub_12k)
     body=""
@@ -1538,6 +1551,16 @@ MOCK_PA=exc_youtu
 assert_eq "ok 0" "$(pa_run youtu.be 3)" "declared cross-domain exception youtu.be -> youtube.com stays ok"
 MOCK_PA=exc_dzen
 assert_eq "ok 0" "$(pa_run dzen.ru 3)" "declared exception dzen.ru -> sso.passport.yandex.ru stays ok"
+MOCK_PA=https_downgrade
+assert_eq "fail isp_redir" "$(pa_run example.com 3)" "https->http downgrade redirect is flagged as isp_redir"
+assert_eq "fail isp_redir" "$(pa_run example.com 2)" "TLS 1.2 https->http downgrade redirect is flagged as isp_redir"
+assert_eq "ok 0" "$(pa_run example.com 1)" "plain http staying on http:// stays ok"
+MOCK_PA=non_http_redir
+assert_eq "fail isp_redir" "$(pa_run example.com 3)" "non-http(s) redirect scheme is rejected"
+MOCK_PA=http_to_https
+assert_eq "ok 0" "$(pa_run example.com 1)" "http->https upgrade stays ok"
+MOCK_PA=rel_colon_redir
+assert_eq "ok 0" "$(pa_run example.com 3)" "relative redirect containing colon stays ok"
 MOCK_PA=sub_12k
 assert_eq "fail tls_rst" "$(pa_run example.com 3)" "partial read under 12 KB is not classified as TCP16 freeze"
 MOCK_PA=win_16k

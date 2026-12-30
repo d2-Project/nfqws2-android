@@ -315,6 +315,28 @@ _redirect_allowed() { # <req_host> <eff_host> -> 0 if same site/sibling/declared
   return 1
 }
 
+_redirect_scheme_bad() { # <url> <proto> -> 0 on non-http(s) scheme or https->http downgrade
+  local u="$1"
+  local pr="$2"
+  [ -n "$u" ] || return 1
+  local lc
+  lc=$(printf '%s' "$u" | tr 'A-Z' 'a-z')
+  case "$lc" in
+    http://*)
+      case "$pr" in
+        2|3) return 0 ;;
+      esac
+      return 1 ;;
+    https://*)
+      return 1 ;;
+    [a-z]*://*)
+      return 0 ;;
+    file:*|javascript:*|data:*|gopher:*|ftp:*|dict:*|ldap:*|ldaps:*)
+      return 0 ;;
+  esac
+  return 1
+}
+
 probe_attempt() { # <kind> <bin_path> <host[/path]> [proto 1=http, 2=tls1.2, 3=tls1.3, 4=quic] -> "ok <ms>" | "fail <reason>" | "skip <reason>"
   local kind="$1"
   local bin="$2"
@@ -464,6 +486,11 @@ EOF
       echo "fail isp_redir"
       return ;;
   esac
+  if _redirect_scheme_bad "$redir" "$proto" || _redirect_scheme_bad "$eff_url" "$proto"; then
+    rm -f "$tmp_body" "$jar"
+    echo "fail isp_redir"
+    return
+  fi
 
   if is_block_notice "$tmp_body"; then
     rm -f "$tmp_body" "$jar"
