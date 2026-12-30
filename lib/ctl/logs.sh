@@ -154,16 +154,108 @@ EOF
   return 0
 }
 
-redact_sensitive_file() { # <file> — sanitize secrets/tokens before export
+_redact_static_sed_rules() {
+  cat <<'EOF'
+s#secret=[^ :;,"]*#secret=[REDACTED]#g
+s#private_key=[^ :;,"]*#private_key=[REDACTED]#g
+s#preshared_key=[^ :;,"]*#preshared_key=[REDACTED]#g
+s#token=[^ :;,"]*#token=[REDACTED]#g
+s#password=[^ :;,"]*#password=[REDACTED]#g
+s#(/dns-query/)[A-Za-z0-9_-]+#\1[REDACTED]#g
+s#(dns\.nextdns\.io/)[A-Za-z0-9]+#\1[REDACTED]#g
+s#[A-Za-z0-9-]+\.(dns\.nextdns\.io|d\.adguard-dns\.com)#[REDACTED].\1#g
+s#(ip=)[0-9A-Fa-f.:]+(→|->)[0-9A-Fa-f.:]+#\1[PHONE_IP]\2[PHONE_IP]#g
+s#(ip=)[0-9A-Fa-f.:]+#\1[PHONE_IP]#g
+s#(gw=)[0-9A-Fa-f.:]+(→|->)[0-9A-Fa-f.:]+#\1[GW_IP]\2[GW_IP]#g
+s#(gw=)[0-9A-Fa-f.:]+#\1[GW_IP]#g
+s#(^|[^0-9A-Fa-f:])([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}([^0-9A-Fa-f:]|$)#\1[MAC]\3#g
+s#(^|[^0-9A-Fa-f:])([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}([^0-9A-Fa-f:]|$)#\1[MAC]\3#g
+EOF
+}
+
+_emit_ip_redact_rule() { # <ip> <tag>
+  local ip_val="$1"
+  local tag="$2"
+  local esc
+  case "$ip_val" in
+    ''|0.0.0.0|::|127.*|::1) return 0 ;;
+  esac
+  case "$ip_val" in
+    *[!0-9A-Fa-f.:]*) return 0 ;;
+  esac
+  esc=$(printf '%s' "$ip_val" | sed 's/\./\\./g')
+  case "$ip_val" in
+    *:*)
+      printf 's#(^|[^0-9A-Fa-f:])%s([^0-9A-Fa-f:]|$)#\\1%s\\2#g\n' "$esc" "$tag"
+      ;;
+    *)
+      printf 's#(^|[^0-9.])%s([^0-9.]|$)#\\1%s\\2#g\n' "$esc" "$tag"
+      ;;
+  esac
+}
+
+_build_redact_sed() { # <out_sed_file>
+  local out_sed="$1"
+  local raw_ips=""
+  local raw_gws=""
+  local addr
+  _redact_static_sed_rules > "$out_sed" || return 1
+  if command -v ip >/dev/null 2>&1; then
+    raw_ips=$(ip -o addr show 2>/dev/null | awk '
+      $2 == "lo" { next }
+      {
+        for (i = 1; i < NF; i++) {
+          if ($i == "inet" || $i == "inet6") {
+            a = $(i + 1)
+            sub(/\/.*/, "", a)
+            if (a != "" && seen[a] == 0) {
+              seen[a] = 1
+              print length(a), a
+            }
+          }
+        }
+      }' | sort -rn | awk '{ print $2 }')
+    for addr in $raw_ips; do
+      _emit_ip_redact_rule "$addr" '[PHONE_IP]' >> "$out_sed" || return 1
+    done
+    raw_gws=$( (ip route show 2>/dev/null; ip -6 route show 2>/dev/null) | awk '
+      {
+        for (i = 1; i < NF; i++) {
+          if ($i == "via") {
+            g = $(i + 1)
+            if (g != "" && seen[g] == 0) {
+              seen[g] = 1
+              print length(g), g
+            }
+          }
+        }
+      }' | sort -rn | awk '{ print $2 }')
+    for addr in $raw_gws; do
+      _emit_ip_redact_rule "$addr" '[GW_IP]' >> "$out_sed" || return 1
+    done
+  fi
+  return 0
+}
+
+redact_sensitive_file() { # <file> [sed_script] — sanitize secrets/PII before export
   local rf="$1"
+  local rsed="${2:-}"
+  local tmp_sed=""
+  local rc=0
   [ -f "$rf" ] || return 0
-  sed -i \
-    -e 's/secret=[^ :;,"]*/secret=[REDACTED]/g' \
-    -e 's/private_key=[^ :;,"]*/private_key=[REDACTED]/g' \
-    -e 's/preshared_key=[^ :;,"]*/preshared_key=[REDACTED]/g' \
-    -e 's/token=[^ :;,"]*/token=[REDACTED]/g' \
-    -e 's/password=[^ :;,"]*/password=[REDACTED]/g' \
-    "$rf" 2>/dev/null || true
+  if [ -z "$rsed" ]; then
+    tmp_sed="${rf}.rsed.$$"
+    if ! _redact_static_sed_rules > "$tmp_sed"; then
+      rm -f "$tmp_sed"
+      return 1
+    fi
+    rsed="$tmp_sed"
+  fi
+  sed -E -i -f "$rsed" "$rf" 2>/dev/null || rc=$?
+  if [ -n "$tmp_sed" ]; then
+    rm -f "$tmp_sed"
+  fi
+  return "$rc"
 }
 
 cmd_export_logs() { # [target_dir] [path]
@@ -176,12 +268,13 @@ cmd_export_logs() { # [target_dir] [path]
   validate_target_dir "$dest_dir" || return 1
 
   local tmp="$STATE_DIR/export_logs.$$"
+  local rsed="$STATE_DIR/export_redact.$$"
   local name="nfqws2-logs-$(date '+%Y%m%d-%H%M%S').tar"
   local out_file="$dest_dir/$name"
   local _exp_done=0
-  trap '[ "$_exp_done" = 1 ] || rm -f "$out_file"; rm -rf "$tmp"' EXIT
-  trap 'trap - EXIT; [ "$_exp_done" = 1 ] || rm -f "$out_file"; rm -rf "$tmp"; exit 130' INT TERM
-  rm -rf "$tmp"; mkdir -p "$tmp" 2>/dev/null || { trap - EXIT INT TERM; return 1; }
+  trap '[ "$_exp_done" = 1 ] || rm -f "$out_file"; rm -rf "$tmp" "$rsed"' EXIT
+  trap 'trap - EXIT; [ "$_exp_done" = 1 ] || rm -f "$out_file"; rm -rf "$tmp" "$rsed"; exit 130' INT TERM
+  rm -rf "$tmp" "$rsed"; mkdir -p "$tmp" 2>/dev/null || { trap - EXIT INT TERM; return 1; }
   cp -f "$LOG_DIR"/* "$tmp"/ 2>/dev/null
   cp -f "$ARGS_FILE" "$tmp/last.args" 2>/dev/null
   cmd_doctor > "$tmp/doctor.txt" 2>&1
@@ -196,10 +289,22 @@ cmd_export_logs() { # [target_dir] [path]
     echo "== ip route"; ip route 2>&1; ip -6 route 2>&1 | head -n 20
   } > "$tmp/counters.txt" 2>&1
 
+  if ! _build_redact_sed "$rsed"; then
+    rm -rf "$tmp" "$rsed" "$out_file"
+    trap - EXIT INT TERM
+    echo "$(M 'Не удалось подготовить очистку логов' 'Failed to prepare log redaction')" >&2
+    return 1
+  fi
   local lf
   for lf in "$tmp"/*; do
-    [ -f "$lf" ] && redact_sensitive_file "$lf"
+    if [ -f "$lf" ] && ! redact_sensitive_file "$lf" "$rsed"; then
+      rm -rf "$tmp" "$rsed" "$out_file"
+      trap - EXIT INT TERM
+      echo "$(M 'Не удалось очистить личные данные из логов' 'Failed to redact sensitive data from logs')" >&2
+      return 1
+    fi
   done
+  rm -f "$rsed"
 
   if (cd "$tmp" && tar_cmd -cf "$out_file" .) 2>/dev/null; then
     _exp_done=1
@@ -213,10 +318,10 @@ cmd_export_logs() { # [target_dir] [path]
     # log exports are regenerable snapshots: keep the newest 10. Backups are the
     # user's own copies and are never deleted here
     ls -1t "$dest_dir"/nfqws2-logs-*.tar 2>/dev/null | tail -n +11 | while IFS= read -r old; do rm -f "$old"; done
-    rm -rf "$tmp"
+    rm -rf "$tmp" "$rsed"
     trap - EXIT INT TERM
   else
-    rm -rf "$tmp" "$out_file"
+    rm -rf "$tmp" "$rsed" "$out_file"
     trap - EXIT INT TERM
     echo "$(M 'Не удалось создать архив логов' 'Failed to create log archive')" >&2
     return 1

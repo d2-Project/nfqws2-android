@@ -717,4 +717,9 @@ done
 assert_contains "$(grep -A2 -- '--payload=http_req' "$REPO_DIR/strategies/vt_soft_crck_v6.conf")" "http_iana" "vt_soft_crck_v6 uses HTTP blob for http_req payload"
 assert_contains "$(grep -A2 -- '--payload=http_req' "$REPO_DIR/strategies/tr_turk_telekom.conf")" "http_iana" "tr_turk_telekom uses HTTP blob for http_req payload"
 
+section "VTU Wave 1: cmdline reads avoid toybox tr stdin redirect"
+_tr_cmdline_hits=$(grep -nE 'tr[^|;]*<[^|;]*/cmdline' $files 2>/dev/null | sed "s#$REPO_DIR/##g" | tr '\n' ' ')
+assert_eq "" "$(printf '%s' "$_tr_cmdline_hits" | sed 's/^ *//; s/ *$//')" \
+  "no shipped shell script redirects /proc/<pid>/cmdline directly into tr"
+
 harness_finish

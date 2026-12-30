@@ -2066,7 +2066,7 @@ _pid_is_ctl_worker() { # <pid>
   case "$pid" in ''|0|*[!0-9]*) return 1 ;; esac
   kill -0 "$pid" 2>/dev/null || return 1
   if [ -r "/proc/$pid/cmdline" ]; then
-    cmd=$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)
+    cmd=$(cat "/proc/$pid/cmdline" 2>/dev/null | tr '\0' ' ')
     case "$cmd" in
       *nfqws2-ctl*) return 0 ;;
     esac

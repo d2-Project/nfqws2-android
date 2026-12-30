@@ -238,7 +238,7 @@ pid_is_ours() { # <pid>
   exe=$(readlink "$pr/$pid/exe" 2>/dev/null)
   case "$exe" in *" (deleted)") exe="${exe% (deleted)}" ;; esac
   case "$exe" in "$bin") return 0 ;; esac
-  argv=$(tr '\0' ' ' < "$pr/$pid/cmdline" 2>/dev/null)
+  argv=$(cat "$pr/$pid/cmdline" 2>/dev/null | tr '\0' ' ')
   case " $argv " in *" $bin "*) return 0 ;; esac
   return 1
 }
@@ -253,7 +253,7 @@ our_pids() {
   for p in $(pidof nfqws2 2>/dev/null); do
     if _pid_is_zombie "$p"; then continue; fi
     [ -r "$pr/$p/cmdline" ] || continue
-    argv=$(tr '\0' ' ' < "$pr/$p/cmdline" 2>/dev/null)
+    argv=$(cat "$pr/$p/cmdline" 2>/dev/null | tr '\0' ' ')
     case "$argv" in
       *bench_slot.*) continue ;;
     esac

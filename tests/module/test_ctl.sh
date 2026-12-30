@@ -592,6 +592,67 @@ ctl export-logs path
 assert_rc 0 "$ctl_rc" "export-logs path mode works"
 assert_eq "2" "$(printf '%s\n' "$ctl_out" | awk -F'\t' '{print NF}')" "export-logs path mode omits base64 payload"
 
+# Verify export-logs redacts secrets, DoH keys, MACs, ip=/gw=, and live interface/gateway IPs
+# while preserving non-local server IPs and IPv6 addresses without false MAC matches.
+_rl_ip_bak=""
+if [ -f "$MOCKBIN/ip" ]; then _rl_ip_bak="$SANDBOX/ip.bak"; cp "$MOCKBIN/ip" "$_rl_ip_bak"; fi
+cat > "$MOCKBIN/ip" <<'X'
+#!/bin/sh
+case "$1 $2 $3" in
+  "-o addr show")
+    printf '1: lo    inet 127.0.0.1/8 scope host lo\n'
+    printf '2: wlan0    inet 192.168.42.7/24 brd 192.168.42.255 scope global wlan0\n'
+    printf '3: rmnet0    inet6 2001:db8:aa:bb:cc:dd:ee:ff/64 scope global rmnet0\n'
+    ;;
+  "route show ")
+    printf 'default via 192.168.42.1 dev wlan0\n'
+    printf '192.168.42.0/24 dev wlan0 src 192.168.42.7\n'
+    ;;
+  "-6 route show")
+    printf 'default via fe80::1 dev rmnet0\n'
+    ;;
+esac
+exit 0
+X
+chmod +x "$MOCKBIN/ip"
+mkdir -p "$LOG_DIR" "$SANDBOX/rl_extract"
+cat > "$LOG_DIR/redact_test.log" <<'X'
+token=abc123 secret=s3cr3t password=pw!
+https://example.org/dns-query/my-doh-key_1
+https://dns.nextdns.io/deadbeef
+abcdef.dns.nextdns.io xyz123.d.adguard-dns.com
+ip=10.20.30.40->10.20.30.50 gw=10.20.30.1
+ether aa:bb:cc:dd:ee:ff brd ff:ff:ff:ff:ff:ff
+phone=192.168.42.7 gw_lit=192.168.42.1 server=104.16.132.229 neighbor=192.168.42.70
+v6_other=2001:db8:11:22:33:44:55:66
+v6_phone=2001:db8:aa:bb:cc:dd:ee:ff
+X
+ctl export-logs path
+assert_rc 0 "$ctl_rc" "export-logs redaction run succeeds"
+_rl_tar=$(printf '%s\n' "$ctl_out" | awk -F'\t' '{print $2}')
+tar -xf "$_rl_tar" -C "$SANDBOX/rl_extract"
+_rl_txt=$(cat "$SANDBOX/rl_extract/redact_test.log")
+assert_not_contains "$_rl_txt" "abc123" "export-logs redacts token="
+assert_not_contains "$_rl_txt" "s3cr3t" "export-logs redacts secret="
+assert_not_contains "$_rl_txt" "my-doh-key_1" "export-logs redacts /dns-query/ key"
+assert_not_contains "$_rl_txt" "deadbeef" "export-logs redacts nextdns path key"
+assert_not_contains "$_rl_txt" "abcdef.dns.nextdns.io" "export-logs redacts nextdns subdomain key"
+assert_not_contains "$_rl_txt" "xyz123.d.adguard-dns.com" "export-logs redacts adguard subdomain key"
+assert_not_contains "$_rl_txt" "10.20.30.40" "export-logs redacts ip= source"
+assert_not_contains "$_rl_txt" "10.20.30.50" "export-logs redacts ip= target"
+assert_not_contains "$_rl_txt" "10.20.30.1" "export-logs redacts gw="
+assert_not_contains "$_rl_txt" "aa:bb:cc:dd:ee:ff" "export-logs redacts MAC address"
+assert_not_contains "$_rl_txt" "ff:ff:ff:ff:ff:ff" "export-logs redacts second MAC address"
+assert_not_contains "$_rl_txt" "phone=192.168.42.7" "export-logs redacts live phone IPv4"
+assert_not_contains "$_rl_txt" "gw_lit=192.168.42.1" "export-logs redacts live gateway IPv4"
+assert_not_contains "$_rl_txt" "2001:db8:aa:bb:cc:dd:ee:ff" "export-logs redacts live phone IPv6"
+assert_contains "$_rl_txt" "server=104.16.132.229" "export-logs preserves non-local server IP"
+assert_contains "$_rl_txt" "neighbor=192.168.42.70" "export-logs does not partially redact longer IPv4"
+assert_contains "$_rl_txt" "v6_other=2001:db8:11:22:33:44:55:66" "export-logs does not misclassify IPv6 as MAC"
+rm -f "$LOG_DIR/redact_test.log" "$_rl_tar"
+rm -rf "$SANDBOX/rl_extract"
+if [ -n "$_rl_ip_bak" ]; then mv "$_rl_ip_bak" "$MOCKBIN/ip"; else rm -f "$MOCKBIN/ip"; fi
+
 ctl backup-create "$(b64 '{}')" path
 assert_rc 0 "$ctl_rc" "backup-create path mode works"
 assert_eq "2" "$(printf '%s\n' "$ctl_out" | awk -F'\t' '{print NF}')" "backup-create path mode omits base64 payload"

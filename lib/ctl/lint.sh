@@ -407,7 +407,7 @@ cmd_doctor() {
     [ -f "$STATE_DIR/probe.pid" ] && bpid=$(head -n 1 "$STATE_DIR/probe.pid" 2>/dev/null | tr -d '\r')
     case "$bpid" in ''|0|*[!0-9]*) bpid="" ;; esac
     if [ -n "$bpid" ] && [ -r "/proc/$bpid/cmdline" ]; then
-      case "$(tr '\0' ' ' < "/proc/$bpid/cmdline" 2>/dev/null)" in
+      case "$(cat "/proc/$bpid/cmdline" 2>/dev/null | tr '\0' ' ')" in
         *nfqws2-ctl*|*sh*|*bash*|*dash*) ;;
         *) bpid="" ;;
       esac

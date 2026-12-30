@@ -175,8 +175,13 @@ start() {
     # Orphaned nfqws2 holds NFQUEUE, causing EPERM on next bind.
     # Match by our module's --pidfile in cmdline; leave other modules intact.
     local op
+    local op_cmd
     for op in $(pidof nfqws2 2>/dev/null); do
-      tr '\0' ' ' < "/proc/$op/cmdline" 2>/dev/null | grep -qF -- "--pidfile=$PIDFILE" || continue
+      op_cmd=$(cat "/proc/$op/cmdline" 2>/dev/null | tr '\0' ' ')
+      case " $op_cmd " in
+        *" --pidfile=$PIDFILE "*) ;;
+        *) continue ;;
+      esac
       log_msg "Найден потерянный nfqws2 (PID $op) — держит очередь $NFQUEUE_NUM, останавливаю"
       kill -KILL "$op" 2>/dev/null
       wait_for_process "$op" down 8
@@ -578,6 +583,8 @@ ensure_helper() {
   local pf="$1"
   local sub="$2"
   local hp=""
+  local hp_cmd=""
+  local hp_alive=0
   local hl="$STATE_DIR/helper_${2}.lock"
   shift 2
   # bare "$@" is a no-op with no args in dash, but be explicit about it
@@ -588,9 +595,19 @@ ensure_helper() {
     case "$hp" in
       ''|0|*[!0-9]*) ;;
       *)
-        if kill -0 "$hp" 2>/dev/null && { [ ! -r "/proc/$hp/cmdline" ] || tr '\0' ' ' < "/proc/$hp/cmdline" 2>/dev/null | grep -qF "service.sh"; }; then
-          dir_lock_release "$hl"
-          return 1
+        if kill -0 "$hp" 2>/dev/null; then
+          hp_alive=1
+          if [ -r "/proc/$hp/cmdline" ]; then
+            hp_cmd=$(cat "/proc/$hp/cmdline" 2>/dev/null | tr '\0' ' ')
+            case "$hp_cmd" in
+              *service.sh*) ;;
+              *) hp_alive=0 ;;
+            esac
+          fi
+          if [ "$hp_alive" = "1" ]; then
+            dir_lock_release "$hl"
+            return 1
+          fi
         fi
         ;;
     esac

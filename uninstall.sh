@@ -12,7 +12,7 @@ kill_if_mod() {
   local p="$1" pat="$2" cmd=""
   [ -n "$p" ] || return 0
   if [ -r "/proc/$p/cmdline" ]; then
-    cmd=$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null)
+    cmd=$(cat "/proc/$p/cmdline" 2>/dev/null | tr '\0' ' ')
     case "$cmd" in *"$pat"*) kill "$p" 2>/dev/null ;; esac
   else
     kill "$p" 2>/dev/null
@@ -35,7 +35,7 @@ for _w in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
     case "$p" in ''|*[!0-9]*) continue ;; esac
     if kill -0 "$p" 2>/dev/null; then
       if [ -r "/proc/$p/cmdline" ]; then
-        cmd=$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null)
+        cmd=$(cat "/proc/$p/cmdline" 2>/dev/null | tr '\0' ' ')
         case "$cmd" in *"$MODDIR"*|*nfqws2-android*|*service.sh*|*nfqws2-ctl*) _alive=1; break ;; esac
       else
         _alive=1; break
@@ -47,7 +47,7 @@ for _w in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
 done
 for p in $(pidof nfqws2 2>/dev/null); do
   if [ -r "/proc/$p/cmdline" ]; then
-    cmd=$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null)
+    cmd=$(cat "/proc/$p/cmdline" 2>/dev/null | tr '\0' ' ')
     case "$cmd" in *"$MODDIR"*|*nfqws2-android*) kill -9 "$p" 2>/dev/null ;; esac
   fi
 done
