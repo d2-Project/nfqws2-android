@@ -1,3 +1,15 @@
+### Изменения в v3.4.2:
+
+RU
+
+- Обновлены стратегии
+- Обновлено ядро zapret2
+
+EN
+
+- Updated strategies
+- Updated zapret2 core
+
 ### Изменения в v3.4.1:
 
 RU
