@@ -993,7 +993,10 @@ list_imports() {
 
 # Keys defining the bypass itself; the rest are module settings, identical for
 # all strategies and taken from the live config on switch (see USER_KEYS).
-STRATEGY_KEYS="NFQWS_BASE_ARGS NFQWS_ARGS NFQWS_ARGS_QUIC NFQWS_ARGS_UDP NFQWS_ARGS_IPSET NFQWS_ARGS_CUSTOM NFQWS_ARGS_SYN"
+# Keep NFQWS_ARGS_SYN optional (outside STRATEGY_KEYS) so templates without a
+# trailing SYN profile (e.g. WebUI Strategy Builder) remain accepted; it is
+# never in USER_KEYS, so it cannot leak from the active preset.
+STRATEGY_KEYS="NFQWS_BASE_ARGS NFQWS_ARGS NFQWS_ARGS_QUIC NFQWS_ARGS_UDP NFQWS_ARGS_IPSET NFQWS_ARGS_CUSTOM"
 
 # Unsupported long options in a file, one per line, checked against the binary
 # (option names are strings in it); if the binary isn't nfqws2 (no "lua-desync"),
