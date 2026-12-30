@@ -1,7 +1,7 @@
 {
   "about": "Что взято из чужих проектов и до какой версии. Обновляется при каждом переносе изменений; читает трекер обновлений и тесты целостности.",
-  "updated": "2026-12-26",
-  "module": "nfqws2-android v3.4.0",
+  "updated": "2026-12-30",
+  "module": "nfqws2-android v3.4.1",
   "projects": [
     {
       "id": "zapret2",
@@ -9,10 +9,10 @@
       "repo": "bol-van/zapret2",
       "branch": "master",
       "track": "commits",
-      "ref": "bf03efeff68a1adc6663b0792866666bfab5143b",
-      "label": "v1.0.9+ (26.12)",
-      "date": "2026-12-26T00:15:49+03:00",
-      "use": "Сборка nfqws2 закреплена на bf03efeff. Перенесены правки lua/zapret-lib.lua (обобщён array_append(...), добавлены table_append(...) и tokenize(s, match)). C-код ядра не менялся с 17b86c5b4 (поддержка TLS reasm с 0-RTT, фикс проверки TCP-окна, nfq2/compat/andr/*; оставлен только 003-android-clang.patch). Новый lua/zapret-checker.lua (пример blockcheck для --interpreter и nftables) не переносился."
+      "ref": "320088549a8fbb07cde3c376880480a30856a826",
+      "label": "v1.0.9+ (30.12)",
+      "date": "2026-12-30T12:40:54+03:00",
+      "use": "Сборка nfqws2 закреплена на 320088549. Перенесена правка lua/zapret-lib.lua (array_append принимает не-таблицы, добавлены table_append и tokenize). C-код ядра не менялся с 17b86c5b4 (TLS reasm 0-RTT, фикс TCP-окна, nfq2/compat/andr/*; оставлен только 003-android-clang.patch). Новый lua/zapret-checker.lua и luacheck.sh (blockcheck для --interpreter) не переносились."
     },
     {
       "id": "ext",
@@ -32,10 +32,10 @@
       "branch": "main",
       "path": "strategies",
       "track": "commits",
-      "ref": "e2a284c26f1734cd181bd6daaaa7d57f1f66d972",
-      "label": "e2a284c (21.12)",
-      "date": "2026-12-21T13:19:19Z",
-      "use": "RTK MMSK совпадает с присланным RTK MMSK.conf по активным аргументам. Сохранены порядок профилей Google Video, ALT7 и TLS по IP на 8443. Для Android использованы общие списки и блобы с теми же данными."
+      "ref": "11abadc0cadc8a70aabbe01bfc6dd95c180c7e8b",
+      "label": "11abadc (28.12)",
+      "date": "2026-12-28T07:39:53Z",
+      "use": "RTK MMSK уже без ошибочного ipset-exclude.list (исправлено в апстриме в 5d0601d81). Фрагмент fortnite_udp.fragment и список ipset_fortnite.list (1565 записей), установщик XKeen, правки xkeen-ui/Instagram/awg UPX относятся к роутерам и не переносились."
     },
     {
       "id": "flowseal",
@@ -66,10 +66,10 @@
       "branch": "main",
       "path": "files/Zapret2/zapret2",
       "track": "commits",
-      "ref": "3e7ce0cef1b919dabbefa4b0fa3ef85e44e81b08",
-      "label": "v5.142 (25.12)",
-      "date": "2026-12-25T23:31:02+05:00",
-      "use": "В v5.141–v5.142 — обновления только ZapretManager_LuCI.sh и CHANGELOG.md (MASQUE, Steer, WireGuard QR на роутерах). В files/Zapret2/zapret2 содержимое не изменилось."
+      "ref": "f7053f9775ef7b604213e5862237be9b6d7ecaae",
+      "label": "v5.155 (30.12)",
+      "date": "2026-12-30T11:59:41+05:00",
+      "use": "В v5.145–v5.155 — обновления только ZapretManager_LuCI.sh и CHANGELOG.md (MASQUE, AmneziaWG, Steer, Adblock на роутерах). В files/Zapret2/zapret2 содержимое не изменилось."
     },
     {
       "id": "nfqws2-keenetic",
@@ -122,10 +122,10 @@
       "branch": "main",
       "path": "strategies/nfqws2",
       "track": "commits",
-      "ref": "3fedb34b736b1bfb43407d59dd190b6cba755bc0",
-      "label": "v0.3.6 (25.12)",
-      "date": "2026-12-25T01:35:45Z",
-      "use": "Перенесены circular2, EXP6–EXP14 и rtk_mmsk, а также фикс lua/fake-switch.lua (проброс old_arg). В v0.3.6 обновлены только OpenWrt-скрипты (menu_mktemp, сокращение форков в tgws.sh/dns.sh/lists.sh, as.sh, sync-repo.py); стратегии strategies/nfqws2/*.conf и lua/ не менялись."
+      "ref": "0a219b91d223c6f5df05ce354d5d32a9d740ac17",
+      "label": "v0.3.7 (25.12)",
+      "date": "2026-12-25T23:45:14Z",
+      "use": "Перенесены circular2, EXP6–EXP14, rtk_mmsk и фикс lua/fake-switch.lua. В v0.3.7 добавлен лимит autostate в zapret-auto.lua (не нужен: в нашем zapret-auto.lua единственный вызывающий circular() уже ограничен CIRCULAR_MAX_HOSTS=3000) и обновлены OpenWrt-скрипты."
     },
     {
       "id": "netzapret",
@@ -133,10 +133,10 @@
       "repo": "RixyPow/netzapret",
       "branch": "master",
       "track": "commits",
-      "ref": "52326318be62b95f44b009beb339b25ade87979e",
-      "label": "v1.14.0+ (26.12)",
-      "date": "2026-12-26T02:09:41+03:00",
-      "use": "До 52326318b (v1.14.0, MCP 1.4.0, collector-mod, анимации GUI, отсеивание IPv4-mapped loopback DNS WARP) — изменения только Windows C#/WPF/sing-box и модов. Бамп winws2 v1.0.9-309-g126e27b-native включает те же правки desync.c от bol-van, что уже закреплены в zapret2 (bf03efeff). Ранее перенесён фикс TH_PSH → TH_PUSH в lua/custom_funcs.lua."
+      "ref": "be6075dc11cb19d0a4d6646e383ff25cd37a5ef9",
+      "label": "v1.15.1+ (30.12)",
+      "date": "2026-12-30T00:33:11+03:00",
+      "use": "До be6075dc1 (v1.15.0–v1.15.1, быстрые переключатели, уведомления, worker.js, приватность) — изменения только Windows C#/WPF/sing-box и модов. vendor/zapret-gui/lua/zapret-lib.lua лишь синхронизирован с теми же хелперами zapret2. Ранее перенесён фикс TH_PSH → TH_PUSH в lua/custom_funcs.lua."
     },
     {
       "id": "dpi-detector",
@@ -144,10 +144,10 @@
       "repo": "Runnin4ik/dpi-detector",
       "branch": "rust",
       "track": "commits",
-      "ref": "1f7a2c1c1555c6347fb4535a5425a9a5c463382d",
-      "label": "rust (10.12)",
-      "date": "2026-12-10T00:00:00Z",
-      "use": "Схема проверок tests 0-8 и правила вердиктов перенесены в lib/ctl/probe.sh: эталон DNS из собственного прогона (live_truth), SPOOF vs DROP, NO CA BUNDLE вне знаменателя, RedirSuspect, NoIpv6, подбор белого SNI по AS (тест 4). Код не переносился: только логика и пороги, средствами curl/wget."
+      "ref": "d15e19fa6d714173afd98e23d81bc29cd5909348",
+      "label": "rust (26.12)",
+      "date": "2026-12-26T14:17:54Z",
+      "use": "Схема проверок tests 0-8 и правила вердиктов перенесены в lib/ctl/probe.sh. До d15e19fa6 в Rust-апстриме обновлены зависимости (rustls, hyper, p256, x25519-dalek, serde-saphyr, Rust 1.101.0) и ужесточены пробники/классификатор (кандидаты на перенос в probe.sh: не считать пустой SNI TLS alert AS-баном, отклонять https→http редиректы и не сдвигать стадию на TLS alert / 0 байт)."
     },
     {
       "id": "kinlay0",
@@ -166,10 +166,10 @@
       "repo": "necronicle/z2k",
       "branch": "z2k-enhanced",
       "track": "commits",
-      "ref": "acfdced495d6c4ac1d48fb7c6e810b65c27ef38e",
-      "label": "p-89.16 (23.12)",
-      "date": "2026-12-23T19:08:27Z",
-      "use": "Профиль z2k использует TCP из strats_new2.txt, QUIC из quic_strats.ini и Discord из lib/config_official.sh. Из z2k-modern-core.lua перенесены ключи для circular и z2k_voice_fake. В p-89.14–p-89.15 исключены UDP 19132–19133 и UDP 4500 (в defaults/nfqws2.conf и z2k.conf их нет; в fake_disorder.conf и z2r_rocket.conf UDP 4500 оставлен под ipset_warp.list). В p-89.16 — только благодарность спонсору."
+      "ref": "2e47799bea18c66b8f41ea2bac1b64e8d7165d07",
+      "label": "p-89.37 (30.12)",
+      "date": "2026-12-30T07:25:10Z",
+      "use": "До p-89.37 — бета OpenWrt 24.10/25.12, новая веб-панель, z2k-rt-proxy (RuTracker), z2k-youtube-ws.lua (с z2k_tls_repeat в z2k-modern-core.lua; по умолчанию в p-89.35 возвращён Preflight), правки z2k-warp.sh и удаление z2k_gvsub_neutral. Кандидаты на отдельную проверку: 2 новых цели AS15169 (142.251.152.17/142.251.154.4) в tcp16_targets.txt и 12 Google-доменов в sni_wl_candidates.txt."
     }
   ]
 }
