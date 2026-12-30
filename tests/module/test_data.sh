@@ -743,4 +743,16 @@ assert_contains "$(cat "$VT_CONF")" "ip_ttl=18:repeats=16" "vt_soft_crck_v6 incl
 assert_contains "$(cat "$VT_CONF")" "NFQWS_ARGS_SYN=" "vt_soft_crck_v6 moves synack into NFQWS_ARGS_SYN"
 assert_not_contains "$(awk '/^NFQWS_ARGS_CUSTOM="/{f=1} f{print} f && /"$/ && !/^NFQWS_ARGS_CUSTOM="/{f=0}' "$VT_CONF")" "synack" "vt_soft_crck_v6 removes shadowing synack from NFQWS_ARGS_CUSTOM"
 
+section "yt_priority strategy invariants"
+YTP_CONF="$REPO_DIR/strategies/yt_priority.conf"
+assert_file "$YTP_CONF" "yt_priority strategy config exists"
+assert_not_contains "$(grep -v '^[[:space:]]*#' "$YTP_CONF")" "badsum" "yt_priority drops badsum"
+assert_not_contains "$(grep -v '^[[:space:]]*#' "$YTP_CONF")" "tcp_ts_up" "yt_priority drops tcp_ts_up"
+assert_not_contains "$(grep -v '^[[:space:]]*#' "$YTP_CONF")" "/opt/" "yt_priority drops Keenetic /opt/ paths"
+assert_contains "$(cat "$YTP_CONF")" "strategy=2" "yt_priority defines a real second circular fallback"
+assert_contains "$(cat "$YTP_CONF")" "ip_ttl=18:ip6_autottl=-2,3-20:repeats=6" "yt_priority uses soft QUIC ip_ttl=18"
+assert_contains "$(cat "$YTP_CONF")" "YT_API_TCP" "yt_priority defines YT_API_TCP profile"
+assert_contains "$(cat "$YTP_CONF")" "YT_MEDIA_TCP" "yt_priority defines YT_MEDIA_TCP profile"
+assert_contains "$(cat "$REPO_DIR/strategies/meta.tsv")" "yt_priority	local	youtube-priority-config" "meta.tsv attributes yt_priority"
+
 harness_finish

@@ -1258,6 +1258,8 @@ validate_conf_file "$STRATEGIES_DIR/vt_soft_crck_v6.conf" >/dev/null 2>&1
 assert_rc 0 $? "validate_conf_file accepts updated vt_soft_crck_v6.conf"
 validate_conf_file "$STRATEGIES_DIR/vt_soft_crck_v6_long.conf" >/dev/null 2>&1
 assert_rc 0 $? "validate_conf_file accepts vt_soft_crck_v6_long.conf"
+validate_conf_file "$STRATEGIES_DIR/yt_priority.conf" >/dev/null 2>&1
+assert_rc 0 $? "validate_conf_file accepts yt_priority.conf"
 conf_reset
 reload_conf
 
